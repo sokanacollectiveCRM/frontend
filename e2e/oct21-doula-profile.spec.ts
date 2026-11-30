@@ -67,13 +67,6 @@ test('doula profile layout, optional demographics, submission and client view', 
       data = {
         backgroundCheck: { status: 'cleared', setAt: null, setBy: null },
         documents: [
-          ...['w9', 'direct_deposit_form'].map((type) => ({
-            id: type,
-            document_type: type,
-            status: 'uploaded',
-            file_name: `fictional-${type}.pdf`,
-            file_path: `fixture/${type}.pdf`,
-          })),
           {
             id: 'training',
             document_type: 'training_certificate',

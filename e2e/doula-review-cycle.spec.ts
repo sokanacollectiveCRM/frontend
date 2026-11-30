@@ -79,13 +79,6 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
         backgroundCheck: { status: 'cleared', setAt: null, setBy: null },
         canManageBackgroundCheck: role === 'admin',
         documents: [
-          ...['w9', 'direct_deposit_form'].map((type) => ({
-            id: type,
-            document_type: type,
-            status: 'approved',
-            file_name: `fictional-${type}.pdf`,
-            file_path: `fixture/${type}.pdf`,
-          })),
           {
             id: 'cert',
             document_type: 'training_certificate',

@@ -1738,10 +1738,8 @@ export default function ProfileTab({
                         below.
                       </li>
                       <li>
-                        Open the Documents step and upload the documents marked
-                        Required. HR/payroll must set any required background
-                        check clearance. Optional documents do not block general
-                        approval.
+                        Upload your doula training certificate in Documents.
+                        HR/payroll handles background check clearance.
                       </li>
                       <li>
                         Your profile is sent to the Sokana team automatically
@@ -1755,6 +1753,9 @@ export default function ProfileTab({
                       </li>
                     </ol>
                   </details>
+                  <p className='text-sm'>
+                    Your W-9 and direct deposit will be set up through Gusto.
+                  </p>
                   <p className='text-sm' role='status'>
                     {getMissingRequiredFields(formData).length > 0
                       ? `Still needed: ${getMissingRequiredFields(formData)

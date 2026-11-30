@@ -26,7 +26,20 @@ const mockGetDoulaDocuments = vi.mocked(getDoulaDocuments);
 describe('DocumentsTab Oct 21 document set', () => {
   beforeEach(() => {
     mockGetDoulaDocuments.mockResolvedValue({
-      documents: [],
+      documents: [
+        {
+          id: 'historic-w9',
+          documentType: 'w9',
+          fileName: 'fictional-w9.pdf',
+          status: 'uploaded',
+        },
+        {
+          id: 'historic-deposit',
+          documentType: 'direct_deposit_form',
+          fileName: 'fictional-deposit.pdf',
+          status: 'uploaded',
+        },
+      ] as never,
       completeness: {
         total_required: 1,
         total_complete: 0,
@@ -67,7 +80,7 @@ describe('DocumentsTab Oct 21 document set', () => {
         .getAllByRole('button', { name: 'Upload', exact: true })
         .every((button) => button.getAttribute('type') === 'button')
     ).toBe(true);
-    expect(screen.getAllByText('Required')).toHaveLength(3);
+    expect(screen.getAllByText('Required')).toHaveLength(1);
     expect(screen.getAllByText('Optional')).toHaveLength(5);
     const training = screen.getByTestId('document-slot-training_certificate');
     expect(
@@ -90,10 +103,17 @@ describe('DocumentsTab Oct 21 document set', () => {
       ).not.toBeInTheDocument();
     }
 
-    expect(screen.getByText('W-9')).toBeInTheDocument();
-    expect(screen.getByText('CPR')).toBeInTheDocument();
-    expect(screen.getByText('HIPAA')).toBeInTheDocument();
-    expect(screen.getByText(/Direct Deposit/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Your W-9 and direct deposit will be set up through Gusto.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('document-slot-w9')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('document-slot-direct_deposit_form')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('fictional-w9.pdf')).not.toBeInTheDocument();
+    expect(screen.queryByText('fictional-deposit.pdf')).not.toBeInTheDocument();
     expect(screen.queryByText(/Background Check/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Background check')).not.toBeInTheDocument();
   });

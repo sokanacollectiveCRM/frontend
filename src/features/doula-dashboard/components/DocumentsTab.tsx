@@ -328,6 +328,10 @@ export default function DocumentsTab({
         </div>
       </div>
 
+      <p className='text-sm text-muted-foreground'>
+        Your W-9 and direct deposit will be set up through Gusto.
+      </p>
+
       <BackgroundCheckStatus value={backgroundCheck} />
       {completeness && (
         <Card

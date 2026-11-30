@@ -63,15 +63,17 @@ test('dev document uploads, archived files, and training-only approval', async (
       page.getByText('Doula training certificate', { exact: true })
     ).toBeVisible();
     await expect(page.locator('[data-testid^="document-slot-"]')).toHaveCount(
-      4
+      6
     );
     await expect(page.getByText('Required', { exact: true })).toHaveCount(1);
-    await expect(page.getByText('Optional', { exact: true })).toHaveCount(3);
+    await expect(page.getByText('Optional', { exact: true })).toHaveCount(5);
     await expect(
       page.getByText('Required for Medicaid clients', { exact: true })
     ).toBeVisible();
     await expect(
-      page.getByText(/W9|Direct deposit form|Background check/i)
+      page.locator(
+        '[data-testid="document-slot-w9"], [data-testid="document-slot-direct_deposit_form"], [data-testid="document-slot-background_check"]'
+      )
     ).toHaveCount(0);
 
     const headers = {
@@ -91,7 +93,9 @@ test('dev document uploads, archived files, and training-only approval', async (
         },
       });
       expect(response.status()).toBe(400);
-      expect((await response.json()).error).toMatch(/no longer accepted/i);
+      expect((await response.json()).error).toMatch(
+        type === 'background_check' ? /no longer accepted/i : /Gusto/
+      );
     }
     const initial = await page.request.get(`${api}/api/doulas/documents`, {
       headers,
