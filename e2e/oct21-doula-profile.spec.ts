@@ -112,7 +112,9 @@ test('doula profile layout, optional demographics, submission and client view', 
     await route.fulfill({ status: 200, headers, json: data });
   });
   await mockDoulaSignIn(page, profile.email);
-  await page.goto('/doula-dashboard/profile');
+  await page.goto('/doula-dashboard/profile', {
+    waitUntil: 'domcontentloaded',
+  });
   await page.getByRole('button', { name: 'Edit profile', exact: true }).click();
   await expect(page.getByLabel('About me (bio)')).toHaveValue(profile.bio);
   await page
@@ -123,7 +125,7 @@ test('doula profile layout, optional demographics, submission and client view', 
   );
   await expect(page.getByLabel('About me (bio)')).not.toBeVisible();
   await page
-    .getByRole('button', { name: 'Certifications step', exact: true })
+    .getByRole('button', { name: 'Documents step', exact: true })
     .click();
   await expect(page.getByLabel('Certification name')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add certification' }).click();
@@ -155,13 +157,12 @@ test('doula profile layout, optional demographics, submission and client view', 
   expect(profile.pronouns).toBe('');
   expect(profile.race_ethnicity).toEqual([]);
   await page.getByRole('button', { name: 'Review step', exact: true }).click();
-  await page.getByRole('button', { name: 'Mark profile complete' }).click();
   await expect(
-    page.getByText('Submitted for review', { exact: true })
+    page.getByText('Waiting for admin review', { exact: true })
   ).toBeVisible();
   expect(submissions).toBe(1);
   role = 'client';
-  await page.goto('/profile');
+  await page.goto('/profile', { waitUntil: 'domcontentloaded' });
   await expect(page.getByText(profile.bio, { exact: true })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Open scheduling link' })
