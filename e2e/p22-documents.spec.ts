@@ -75,7 +75,9 @@ test('P-22 owner uploads training and optional documents while payroll setup goe
     }
     await route.fulfill({ status: 200, headers, json: data });
   });
-  await page.goto('/doula-dashboard/profile?step=documents');
+  await page.goto('/doula-dashboard/profile?step=documents', {
+    waitUntil: 'domcontentloaded',
+  });
   const grid = page.getByTestId('profile-documents-grid');
   await expect(grid).toBeVisible();
   const training = page.getByTestId('document-slot-training_certificate');
@@ -123,7 +125,7 @@ test('P-22 owner uploads training and optional documents while payroll setup goe
       await expect.poll(() => submitted).toBe(true);
     }
   }
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   for (const type of ['training_certificate', 'cpr', 'hipaa'])
     await expect(page.getByTestId(`document-slot-${type}`)).toContainText(
       `fictional-${type}.pdf`
