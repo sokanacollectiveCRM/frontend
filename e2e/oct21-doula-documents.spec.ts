@@ -82,7 +82,14 @@ test.describe('Oct 21 doula documents', () => {
     await caption(page, 'Doula opens Documents');
 
     await expect(page.getByText('W9')).toHaveCount(0);
-    await expect(page.getByText(/Direct Deposit/i)).toHaveCount(0);
+    await expect(
+      page.getByTestId('document-slot-direct_deposit_form')
+    ).toHaveCount(0);
+    await expect(
+      page
+        .getByText('Your W-9 and direct deposit will be set up through Gusto.')
+        .filter({ visible: true })
+    ).toBeVisible();
     await expect(page.getByText(/Background Check/i)).toHaveCount(0);
     await caption(page, 'W9, direct deposit and background check are gone');
 

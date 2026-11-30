@@ -1,7 +1,12 @@
 import { test, expect } from '@playwright/test';
+import {
+  fictionalMfaChallenge,
+  mockDoulaSignIn,
+} from './helpers/mockDoulaSignIn';
 
 test('doula profile layout, optional demographics, submission and client view', async ({
   page,
+  baseURL,
 }) => {
   test.setTimeout(120000);
   let role = 'doula';
@@ -28,10 +33,11 @@ test('doula profile layout, optional demographics, submission and client view', 
     account_status: 'approved',
   };
   const headers = {
-    'access-control-allow-origin': 'http://localhost:3001',
+    'access-control-allow-origin': new URL(baseURL!).origin,
     'access-control-allow-credentials': 'true',
-    'access-control-allow-headers': '*',
-    'access-control-allow-methods': '*',
+    'access-control-allow-headers':
+      'Content-Type, Authorization, X-Session-Token, X-Tenant-Id',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   };
   let submissions = 0;
   await page.route('http://localhost:5050/**', async (route) => {
@@ -40,7 +46,8 @@ test('doula profile layout, optional demographics, submission and client view', 
     if (r.method() === 'OPTIONS')
       return route.fulfill({ status: 204, headers, body: '' });
     let data: any = { success: true, data: [], documents: [], activities: [] };
-    if (path === '/auth/me')
+    if (path === '/auth/session') data = fictionalMfaChallenge;
+    else if (path === '/auth/me')
       data = {
         id: role === 'doula' ? 'fictional-doula' : 'fictional-client',
         firstname: role === 'doula' ? 'Maya' : 'Jordan',
@@ -67,13 +74,6 @@ test('doula profile layout, optional demographics, submission and client view', 
       data = {
         backgroundCheck: { status: 'cleared', setAt: null, setBy: null },
         documents: [
-          ...['w9', 'direct_deposit_form'].map((type) => ({
-            id: type,
-            document_type: type,
-            status: 'uploaded',
-            file_name: `fictional-${type}.pdf`,
-            file_path: `fixture/${type}.pdf`,
-          })),
           {
             id: 'training',
             document_type: 'training_certificate',
@@ -111,7 +111,10 @@ test('doula profile layout, optional demographics, submission and client view', 
       };
     await route.fulfill({ status: 200, headers, json: data });
   });
-  await page.goto('/doula-dashboard/profile');
+  await mockDoulaSignIn(page, profile.email);
+  await page.goto('/doula-dashboard/profile', {
+    waitUntil: 'domcontentloaded',
+  });
   await page.getByRole('button', { name: 'Edit profile', exact: true }).click();
   await expect(page.getByLabel('About me (bio)')).toHaveValue(profile.bio);
   await page
@@ -122,7 +125,7 @@ test('doula profile layout, optional demographics, submission and client view', 
   );
   await expect(page.getByLabel('About me (bio)')).not.toBeVisible();
   await page
-    .getByRole('button', { name: 'Certifications step', exact: true })
+    .getByRole('button', { name: 'Documents step', exact: true })
     .click();
   await expect(page.getByLabel('Certification name')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add certification' }).click();
@@ -154,13 +157,12 @@ test('doula profile layout, optional demographics, submission and client view', 
   expect(profile.pronouns).toBe('');
   expect(profile.race_ethnicity).toEqual([]);
   await page.getByRole('button', { name: 'Review step', exact: true }).click();
-  await page.getByRole('button', { name: 'Mark profile complete' }).click();
   await expect(
-    page.getByText('Submitted for review', { exact: true })
+    page.getByText('Waiting for admin review', { exact: true })
   ).toBeVisible();
   expect(submissions).toBe(1);
   role = 'client';
-  await page.goto('/profile');
+  await page.goto('/profile', { waitUntil: 'domcontentloaded' });
   await expect(page.getByText(profile.bio, { exact: true })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Open scheduling link' })

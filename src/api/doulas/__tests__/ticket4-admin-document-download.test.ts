@@ -9,7 +9,7 @@
  * - Modal shows uploaded docs with file name + date, missing docs show "Missing"
  * - Download button available only when document_id is present
  * - Non-admin: admin endpoints return 403 (access blocked)
- * - All 5 required document types are listed
+ * - The required training certificate is listed
  * - Document status labels: "Missing", "Uploaded", "Approved", "Rejected"
  * - getDoulaDocumentUrl throws on non-ok response
  * - downloadDocument fetch uses correct URL and triggers file download
@@ -37,18 +37,14 @@ const mockFetchWithAuth = vi.mocked(fetchWithAuth);
 // 4A. Required document types
 // ─────────────────────────────────────────────
 describe('Ticket 4 — REQUIRED_DOULA_DOCUMENT_TYPES', () => {
-  it('has three required document types', () => {
-    expect(REQUIRED_DOULA_DOCUMENT_TYPES).toEqual([
-      'training_certificate',
-      'w9',
-      'direct_deposit_form',
-    ]);
+  it('has one required document type', () => {
+    expect(REQUIRED_DOULA_DOCUMENT_TYPES).toEqual(['training_certificate']);
   });
 
-  it('requires W-9 and direct deposit without a background upload', () => {
+  it('excludes historical payroll forms and background uploads', () => {
     expect(REQUIRED_DOULA_DOCUMENT_TYPES).not.toContain('background_check');
-    expect(REQUIRED_DOULA_DOCUMENT_TYPES).toContain('w9');
-    expect(REQUIRED_DOULA_DOCUMENT_TYPES).toContain('direct_deposit_form');
+    expect(REQUIRED_DOULA_DOCUMENT_TYPES).not.toContain('w9');
+    expect(REQUIRED_DOULA_DOCUMENT_TYPES).not.toContain('direct_deposit_form');
   });
 });
 

@@ -1,13 +1,19 @@
 import { test, expect } from '@playwright/test';
-test('P-22 owner uploads all restored/new fields, sees required styles and read-only HR clearance', async ({
+import {
+  fictionalMfaChallenge,
+  mockDoulaSignIn,
+} from './helpers/mockDoulaSignIn';
+test('P-22 owner uploads training and optional documents while payroll setup goes through Gusto', async ({
   page,
 }) => {
   const documents: Record<string, unknown>[] = [];
+  let submitted = false;
   const headers = {
     'access-control-allow-origin': 'http://127.0.0.1:3022',
     'access-control-allow-credentials': 'true',
-    'access-control-allow-headers': '*',
-    'access-control-allow-methods': '*',
+    'access-control-allow-headers':
+      'Content-Type, Authorization, X-Session-Token, X-Tenant-Id',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   };
   const profile = {
     id: 'fictional-doula',
@@ -38,10 +44,21 @@ test('P-22 owner uploads all restored/new fields, sees required styles and read-
       records: [],
       activities: [],
     };
-    if (path === '/auth/me') data = profile;
+    if (path === '/auth/session') data = fictionalMfaChallenge;
+    else if (path === '/auth/me') data = profile;
     else if (path.endsWith('/doulas/profile'))
       data = { success: true, profile };
-    else if (path.endsWith('/doulas/availability'))
+    else if (
+      path.endsWith('/doulas/profile/submit') &&
+      request.method() === 'POST'
+    ) {
+      expect(documents.map((doc) => doc.documentType)).toEqual([
+        'training_certificate',
+      ]);
+      submitted = true;
+      profile.profile_review_status = 'submitted';
+      data = { success: true, profile_submitted_at: '2026-10-26T12:00:00Z' };
+    } else if (path.endsWith('/doulas/availability'))
       data = { records: [], availabilityStatus: { status: 'available' } };
     else if (path.endsWith('/doulas/documents')) {
       if (request.method() === 'POST') {
@@ -64,13 +81,22 @@ test('P-22 owner uploads all restored/new fields, sees required styles and read-
     }
     await route.fulfill({ status: 200, headers, json: data });
   });
-  await page.goto('/doula-dashboard/profile?step=documents');
+  await mockDoulaSignIn(page, profile.email);
+  await page.goto('/doula-dashboard/profile?step=documents', {
+    waitUntil: 'domcontentloaded',
+  });
   const grid = page.getByTestId('profile-documents-grid');
   await expect(grid).toBeVisible();
-  for (const type of ['training_certificate', 'w9', 'direct_deposit_form']) {
-    const slot = page.getByTestId(`document-slot-${type}`);
-    await expect(slot.getByText('Required', { exact: true })).toBeVisible();
-    await expect(slot).toHaveClass(/border-l-amber-500/);
+  const training = page.getByTestId('document-slot-training_certificate');
+  await expect(training.getByText('Required', { exact: true })).toBeVisible();
+  await expect(training).toHaveClass(/border-l-amber-500/);
+  await expect(
+    page
+      .getByText('Your W-9 and direct deposit will be set up through Gusto.')
+      .filter({ visible: true })
+  ).toBeVisible();
+  for (const type of ['w9', 'direct_deposit_form']) {
+    await expect(page.getByTestId(`document-slot-${type}`)).toHaveCount(0);
   }
   for (const type of [
     'liability_insurance_certificate',
@@ -92,7 +118,7 @@ test('P-22 owner uploads all restored/new fields, sees required styles and read-
   await expect(page.getByTestId('document-slot-background_check')).toHaveCount(
     0
   );
-  for (const type of ['w9', 'direct_deposit_form', 'cpr', 'hipaa']) {
+  for (const type of ['training_certificate', 'cpr', 'hipaa']) {
     const slot = page.getByTestId(`document-slot-${type}`);
     await slot.getByRole('button', { name: 'Upload', exact: true }).click();
     const dialog = page.getByRole('dialog');
@@ -104,9 +130,12 @@ test('P-22 owner uploads all restored/new fields, sees required styles and read-
     await dialog.getByRole('button', { name: 'Upload', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(slot).toContainText(`fictional-${type}.pdf`);
+    if (type === 'training_certificate') {
+      await expect.poll(() => submitted).toBe(true);
+    }
   }
-  await page.reload();
-  for (const type of ['w9', 'direct_deposit_form', 'cpr', 'hipaa'])
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  for (const type of ['training_certificate', 'cpr', 'hipaa'])
     await expect(page.getByTestId(`document-slot-${type}`)).toContainText(
       `fictional-${type}.pdf`
     );

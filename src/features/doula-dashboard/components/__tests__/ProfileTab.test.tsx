@@ -87,12 +87,6 @@ beforeEach(() => {
   vi.mocked(api.getDoulaDocuments).mockResolvedValue({
     backgroundCheck: { status: 'cleared', setAt: null, setBy: null },
     documents: [
-      { id: 'w9', documentType: 'w9', status: 'uploaded' } as any,
-      {
-        id: 'deposit',
-        documentType: 'direct_deposit_form',
-        status: 'uploaded',
-      } as any,
       {
         id: 'training',
         documentType: 'training_certificate',
@@ -214,12 +208,6 @@ describe('doula profile layout', () => {
     vi.mocked(api.getDoulaDocuments).mockResolvedValue({
       backgroundCheck: { status: 'not_cleared', setAt: null, setBy: null },
       documents: [
-        { id: 'w9', documentType: 'w9', status: 'uploaded' } as any,
-        {
-          id: 'deposit',
-          documentType: 'direct_deposit_form',
-          status: 'uploaded',
-        } as any,
         {
           id: 'training',
           documentType: 'training_certificate',
@@ -290,7 +278,7 @@ describe('doula profile layout', () => {
       name: 'Profile setup progress',
     });
     await waitFor(() =>
-      expect(progress).toHaveAttribute('aria-valuenow', '79')
+      expect(progress).toHaveAttribute('aria-valuenow', '75')
     );
 
     fireEvent.change(await screen.findByLabelText('About me (bio)'), {
@@ -302,9 +290,9 @@ describe('doula profile layout', () => {
       { timeout: 2000 }
     );
     await waitFor(() =>
-      expect(progress).toHaveAttribute('aria-valuenow', '86')
+      expect(progress).toHaveAttribute('aria-valuenow', '83')
     );
-    expect(screen.getByText(/12 of 14 required/)).toBeVisible();
+    expect(screen.getByText(/10 of 12 required/)).toBeVisible();
     expect(
       screen.queryByText(/your setup is complete/i)
     ).not.toBeInTheDocument();

@@ -1,7 +1,12 @@
 import { test, expect } from '@playwright/test';
+import {
+  fictionalMfaChallenge,
+  mockDoulaSignIn,
+} from './helpers/mockDoulaSignIn';
 
 test('doula corrects requested changes, resubmits, and admin approves', async ({
   page,
+  baseURL,
 }) => {
   let role = 'doula';
   let certificate = 'uploaded';
@@ -25,10 +30,11 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
     profile_submitted_at: null as string | null,
   };
   const headers = {
-    'access-control-allow-origin': 'http://localhost:3001',
+    'access-control-allow-origin': new URL(baseURL!).origin,
     'access-control-allow-credentials': 'true',
-    'access-control-allow-headers': '*',
-    'access-control-allow-methods': '*',
+    'access-control-allow-headers':
+      'Content-Type, Authorization, X-Session-Token, X-Tenant-Id',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   };
   await page.route('http://localhost:5050/**', async (route) => {
     const req = route.request(),
@@ -42,7 +48,9 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
       records: [],
       documents: [],
     };
-    if (path === '/auth/me') data = { ...profile, role, emailVerified: true };
+    if (path === '/auth/session') data = fictionalMfaChallenge;
+    else if (path === '/auth/me')
+      data = { ...profile, role, emailVerified: true };
     else if (path.endsWith('/doulas/profile/submit')) {
       profile.profile_review_status = 'submitted';
       profile.profile_review_reason = null;
@@ -74,18 +82,12 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
         expect(profile.account_status).toBe('active');
       }
       data = { ...profile, role: 'doula' };
-    } else if (path.endsWith('/documents'))
+    } else if (path.endsWith('/documents')) {
+      if (req.method() === 'POST') certificate = 'uploaded';
       data = {
         backgroundCheck: { status: 'cleared', setAt: null, setBy: null },
         canManageBackgroundCheck: role === 'admin',
         documents: [
-          ...['w9', 'direct_deposit_form'].map((type) => ({
-            id: type,
-            document_type: type,
-            status: 'approved',
-            file_name: `fictional-${type}.pdf`,
-            file_path: `fixture/${type}.pdf`,
-          })),
           {
             id: 'cert',
             document_type: 'training_certificate',
@@ -95,30 +97,27 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
           },
         ],
       };
+    }
     await route.fulfill({ status: 200, headers, json: data });
   });
-  await page.goto('/doula-dashboard/profile');
+  await mockDoulaSignIn(page, profile.email);
+  await page.goto('/doula-dashboard/profile', {
+    waitUntil: 'domcontentloaded',
+  });
   await page.getByRole('button', { name: 'Review step', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Mark profile complete', exact: true })
-    .click();
   await expect(
-    page.getByText('Submitted — waiting for admin review', { exact: true })
+    page.getByText('Waiting for admin review', { exact: true })
   ).toBeVisible();
   role = 'admin';
-  await page.goto('/team?review=review-doula');
-  await expect(
-    page.getByRole('button', {
-      name: 'Reject profile and request changes',
-      exact: true,
-    })
-  ).toBeDisabled();
+  await page.goto('/team?review=review-doula', {
+    waitUntil: 'domcontentloaded',
+  });
   await page
-    .getByLabel('Reason for requested changes')
+    .getByLabel('Profile change reason')
     .fill('Please explain your training in the bio.');
   await page
     .getByRole('button', {
-      name: 'Reject profile and request changes',
+      name: 'Send profile change request',
       exact: true,
     })
     .click();
@@ -128,8 +127,20 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
   await expect(
     page.getByRole('button', { name: 'Approve profile', exact: true })
   ).toBeEnabled();
+  await page
+    .getByRole('button', { name: 'Reject document', exact: true })
+    .click();
+  await page
+    .getByLabel('Reason for rejecting Doula training certificate')
+    .fill('Please upload a readable certificate.');
+  await page
+    .getByRole('button', { name: 'Send document rejection', exact: true })
+    .click();
+  await expect.poll(() => certificate).toBe('rejected');
   role = 'doula';
-  await page.goto('/doula-dashboard/profile');
+  await page.goto('/doula-dashboard/profile', {
+    waitUntil: 'domcontentloaded',
+  });
   await page.getByRole('button', { name: 'Review step', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(
     'Please explain your training in the bio.'
@@ -141,15 +152,34 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
   await page
     .getByLabel('About me (bio)')
     .fill('My corrected fictional bio describes my doula training.');
-  await page.getByRole('button', { name: 'Review step', exact: true }).click();
+  await expect
+    .poll(() => profile.bio)
+    .toBe('My corrected fictional bio describes my doula training.');
   await page
-    .getByRole('button', { name: 'Resubmit for review', exact: true })
+    .getByRole('button', { name: 'Documents step', exact: true })
     .click();
+  await page
+    .getByTestId('document-slot-training_certificate')
+    .getByRole('button', { name: 'Replace', exact: true })
+    .click();
+  const uploadDialog = page.getByRole('dialog');
+  await uploadDialog.locator('input[type=file]').setInputFiles({
+    name: 'fictional-training.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 fictional fixture'),
+  });
+  await uploadDialog
+    .getByRole('button', { name: 'Upload', exact: true })
+    .click();
+  await expect(uploadDialog).toBeHidden();
+  await page.getByRole('button', { name: 'Review step', exact: true }).click();
   await expect(
-    page.getByText('Submitted — waiting for admin review', { exact: true })
+    page.getByText('Waiting for admin review', { exact: true })
   ).toBeVisible();
   role = 'admin';
-  await page.goto('/team?review=review-doula');
+  await page.goto('/team?review=review-doula', {
+    waitUntil: 'domcontentloaded',
+  });
   await expect(
     page
       .getByRole('dialog')
@@ -173,7 +203,9 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
     page.getByRole('button', { name: 'Profile approved', exact: true })
   ).toBeVisible();
   role = 'doula';
-  await page.goto('/doula-dashboard/profile');
+  await page.goto('/doula-dashboard/profile', {
+    waitUntil: 'domcontentloaded',
+  });
   await page.getByRole('button', { name: 'Review step', exact: true }).click();
   await expect(
     page.getByText('Profile approved', { exact: true })

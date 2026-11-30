@@ -6,7 +6,7 @@
  * - /team redirects to /login for unauthenticated users
  * - Admin documents API endpoint is interceptable at GET /api/admin/doulas/:id/documents
  * - Document URL endpoint is interceptable at GET /api/admin/doulas/:id/documents/:docId/url
- * - Documents modal lists all 5 required doc types
+ * - Documents response lists the required training certificate
  * - Uploaded documents show file name + date metadata
  * - Missing documents show "Missing" status
  * - Download logic fetches signed URL then triggers file download
@@ -16,13 +16,7 @@
 
 import { test, expect } from '@playwright/test';
 
-const REQUIRED_DOC_TYPES = [
-  'background_check',
-  'liability_insurance_certificate',
-  'training_certificate',
-  'w9',
-  'direct_deposit_form',
-];
+import { REQUIRED_DOULA_DOCUMENT_TYPES as REQUIRED_DOC_TYPES } from '../src/domain/documentPolicy';
 
 test.describe('Ticket 4 — Admin doula document download (E2E)', () => {
   test('app is accessible', async ({ page }) => {
@@ -65,9 +59,9 @@ test.describe('Ticket 4 — Admin doula document download (E2E)', () => {
             },
           ],
           completeness: {
-            total_required: 5,
-            total_complete: 1,
-            missing_types: REQUIRED_DOC_TYPES.slice(1),
+            total_required: REQUIRED_DOC_TYPES.length,
+            total_complete: 0,
+            missing_types: REQUIRED_DOC_TYPES,
             has_all_required_documents: false,
             can_be_active: false,
           },
@@ -93,7 +87,7 @@ test.describe('Ticket 4 — Admin doula document download (E2E)', () => {
     expect(result.ok).toBe(true);
     expect(result.docCount).toBe(1);
     expect(result.firstDocType).toBe('background_check');
-    expect(result.totalRequired).toBe(5);
+    expect(result.totalRequired).toBe(REQUIRED_DOC_TYPES.length);
   });
 
   test('document URL endpoint returns signed download URL', async ({ page }) => {
@@ -147,30 +141,6 @@ test.describe('Ticket 4 — Admin doula document download (E2E)', () => {
     expect(result.error).toMatch(/forbidden|admin/i);
   });
 
-  test('all 5 required document types are present', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForLoadState('networkidle');
-
-    const result = await page.evaluate((required: string[]) => {
-      const REQUIRED_DOULA_DOCUMENT_TYPES = [
-        'background_check',
-        'liability_insurance_certificate',
-        'training_certificate',
-        'w9',
-        'direct_deposit_form',
-      ];
-
-      return {
-        count: REQUIRED_DOULA_DOCUMENT_TYPES.length,
-        allPresent: required.every((t) => REQUIRED_DOULA_DOCUMENT_TYPES.includes(t)),
-        types: REQUIRED_DOULA_DOCUMENT_TYPES,
-      };
-    }, REQUIRED_DOC_TYPES);
-
-    expect(result.count).toBe(5);
-    expect(result.allPresent).toBe(true);
-  });
-
   test('documents with no uploads show "Missing" status for all required types', async ({
     page,
   }) => {
@@ -183,7 +153,7 @@ test.describe('Ticket 4 — Admin doula document download (E2E)', () => {
         body: JSON.stringify({
           documents: [],
           completeness: {
-            total_required: 5,
+            total_required: REQUIRED_DOC_TYPES.length,
             total_complete: 0,
             missing_types: REQUIRED_DOC_TYPES,
             has_all_required_documents: false,
@@ -210,7 +180,7 @@ test.describe('Ticket 4 — Admin doula document download (E2E)', () => {
       return { missingCount, allMissing, totalComplete: data.completeness?.total_complete };
     }, DOULA_ID);
 
-    expect(result.missingCount).toBe(5);
+    expect(result.missingCount).toBe(REQUIRED_DOC_TYPES.length);
     expect(result.allMissing).toBe(true);
     expect(result.totalComplete).toBe(0);
   });

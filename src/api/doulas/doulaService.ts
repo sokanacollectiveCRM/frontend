@@ -1,6 +1,7 @@
 import {
+  GUSTO_DOULA_DOCUMENT_TYPES,
   REQUIRED_DOULA_DOCUMENT_TYPES,
-  OPTIONAL_DOULA_DOCUMENT_TYPES,
+  UPLOADABLE_DOULA_DOCUMENT_TYPES,
   PORTAL_DOULA_DOCUMENT_TYPES,
   isRequiredDocument,
 } from '@/domain/documentPolicy';
@@ -396,8 +397,8 @@ export const RETIRED_DOULA_DOCUMENT_TYPES = ['background_check'] as const;
 export type PortalDocumentType = (typeof PORTAL_DOULA_DOCUMENT_TYPES)[number];
 
 export type DocumentType =
-  | RequiredDocumentType
-  | (typeof OPTIONAL_DOULA_DOCUMENT_TYPES)[number]
+  | (typeof UPLOADABLE_DOULA_DOCUMENT_TYPES)[number]
+  | (typeof GUSTO_DOULA_DOCUMENT_TYPES)[number]
   | (typeof RETIRED_DOULA_DOCUMENT_TYPES)[number];
 
 export interface DoulaDocumentMeta {

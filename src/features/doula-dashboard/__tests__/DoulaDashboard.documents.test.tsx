@@ -26,7 +26,7 @@ it('flags missing and rejected required documents at the dashboard top and refre
   vi.mocked(getDoulaDocuments).mockResolvedValue({
     documents: [
       { documentType: 'w9', status: 'rejected' },
-      { documentType: 'w9', status: 'approved' },
+      { documentType: 'training_certificate', status: 'rejected' },
     ] as never,
     backgroundCheck: { status: 'not_cleared', setAt: null, setBy: null },
     completeness: { can_be_active: false } as never,
@@ -37,10 +37,10 @@ it('flags missing and rejected required documents at the dashboard top and refre
     </MemoryRouter>
   );
   expect(await screen.findByText(/Upload or replace:/)).toHaveTextContent(
-    /W-9/
+    /Doula training certificate/
   );
-  expect(screen.getByText(/Upload or replace:/)).toHaveTextContent(
-    /Direct deposit/i
+  expect(screen.getByText(/Upload or replace:/)).not.toHaveTextContent(
+    /W-9|Direct deposit/i
   );
   expect(
     screen.getByText(/awaiting HR\/payroll clearance/)
@@ -54,14 +54,15 @@ it('flags missing and rejected required documents at the dashboard top and refre
   await waitFor(() =>
     expect(
       screen.getByRole('progressbar', { name: 'Profile setup progress' })
-    ).toHaveAttribute('aria-valuenow', '64')
+    ).toHaveAttribute('aria-valuenow', '75')
   );
-  expect(screen.getByText(/9 of 14 required/)).toBeVisible();
+  expect(screen.getByText(/9 of 12 required/)).toBeVisible();
   expect(screen.queryByText(/liability insurance/i)).not.toBeInTheDocument();
   vi.mocked(getDoulaDocuments).mockResolvedValue({
-    documents: ['training_certificate', 'w9', 'direct_deposit_form'].map(
-      (documentType) => ({ documentType, status: 'approved' })
-    ) as never,
+    documents: ['training_certificate'].map((documentType) => ({
+      documentType,
+      status: 'approved',
+    })) as never,
     backgroundCheck: { status: 'cleared', setAt: null, setBy: null },
     completeness: { can_be_active: true } as never,
   });
@@ -74,7 +75,7 @@ it('flags missing and rejected required documents at the dashboard top and refre
   expect(
     screen.getByRole('progressbar', { name: 'Profile setup progress' })
   ).toHaveAttribute('aria-valuenow', '100');
-  expect(screen.getByText(/14 of 14 required/)).toBeVisible();
+  expect(screen.getByText(/12 of 12 required/)).toBeVisible();
   expect(screen.getByText(/profile, background check/i)).toBeVisible();
 });
 it('shows a retry path if document status cannot be loaded', async () => {

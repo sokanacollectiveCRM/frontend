@@ -106,3 +106,38 @@ it('shows a revoked grant error without any doula information', async () => {
   );
   expect(screen.queryByText('Fictional Doula')).not.toBeInTheDocument();
 });
+
+it('loads and toggles Gusto onboarding completion through the HR API', async () => {
+  const doula = {
+    id: 'fictional-doula',
+    full_name: 'Fictional Doula',
+    gusto_onboarding_complete: false,
+  };
+  request
+    .mockResolvedValueOnce({ doulas: [doula] })
+    .mockResolvedValueOnce({ doula })
+    .mockResolvedValueOnce({ documents: [] })
+    .mockResolvedValueOnce({ complete: true })
+    .mockResolvedValueOnce({ complete: false });
+  render(<HrWorkspace />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Fictional Doula/ })
+  );
+
+  const status = await screen.findByRole('checkbox', {
+    name: 'Gusto onboarding complete',
+  });
+  expect(status).not.toBeChecked();
+  fireEvent.click(status);
+  await waitFor(() => expect(status).toBeChecked());
+  expect(request).toHaveBeenCalledWith(
+    '/doulas/fictional-doula/gusto-onboarding',
+    { complete: true }
+  );
+  fireEvent.click(status);
+  await waitFor(() => expect(status).not.toBeChecked());
+  expect(request).toHaveBeenCalledWith(
+    '/doulas/fictional-doula/gusto-onboarding',
+    { complete: false }
+  );
+});

@@ -21,6 +21,7 @@ interface DoulaProfile {
   bio?: string;
   certifications?: Certification[];
   account_status?: string;
+  gusto_onboarding_complete?: boolean;
 }
 interface Documents {
   documents: {
@@ -37,6 +38,7 @@ function DoulaHrProfile({ id }: { id: string }) {
   const [docs, setDocs] = useState<Documents | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [savingGusto, setSavingGusto] = useState(false);
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -75,6 +77,28 @@ function DoulaHrProfile({ id }: { id: string }) {
       setBusy(false);
     }
   }
+  async function changeGusto(complete: boolean) {
+    setSavingGusto(true);
+    setError('');
+    try {
+      const saved = await hrRequest<{ complete: boolean }>(
+        `/doulas/${id}/gusto-onboarding`,
+        { complete }
+      );
+      setProfile(
+        (current) =>
+          current && { ...current, gusto_onboarding_complete: saved.complete }
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : 'Unable to save Gusto onboarding status.'
+      );
+    } finally {
+      setSavingGusto(false);
+    }
+  }
   return (
     <section
       className='space-y-4 rounded-lg border p-5'
@@ -101,6 +125,17 @@ function DoulaHrProfile({ id }: { id: string }) {
               .join(', ')}
           </p>
           <p>Account status: {profile.account_status}</p>
+          {typeof profile.gusto_onboarding_complete === 'boolean' && (
+            <label className='flex items-center gap-2'>
+              <input
+                type='checkbox'
+                checked={profile.gusto_onboarding_complete}
+                disabled={savingGusto}
+                onChange={(event) => void changeGusto(event.target.checked)}
+              />
+              Gusto onboarding complete
+            </label>
+          )}
           {profile.bio && <p>{profile.bio}</p>}
           <h3 className='font-semibold'>Certifications</h3>
           <CertificationsList certifications={profile.certifications || []} />
