@@ -1,4 +1,8 @@
 import { test, expect } from '@playwright/test';
+import {
+  fictionalMfaChallenge,
+  mockDoulaSignIn,
+} from './helpers/mockDoulaSignIn';
 test('P-22 owner uploads training and optional documents while payroll setup goes through Gusto', async ({
   page,
 }) => {
@@ -7,8 +11,9 @@ test('P-22 owner uploads training and optional documents while payroll setup goe
   const headers = {
     'access-control-allow-origin': 'http://127.0.0.1:3022',
     'access-control-allow-credentials': 'true',
-    'access-control-allow-headers': '*',
-    'access-control-allow-methods': '*',
+    'access-control-allow-headers':
+      'Content-Type, Authorization, X-Session-Token, X-Tenant-Id',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   };
   const profile = {
     id: 'fictional-doula',
@@ -39,7 +44,8 @@ test('P-22 owner uploads training and optional documents while payroll setup goe
       records: [],
       activities: [],
     };
-    if (path === '/auth/me') data = profile;
+    if (path === '/auth/session') data = fictionalMfaChallenge;
+    else if (path === '/auth/me') data = profile;
     else if (path.endsWith('/doulas/profile'))
       data = { success: true, profile };
     else if (
@@ -75,6 +81,7 @@ test('P-22 owner uploads training and optional documents while payroll setup goe
     }
     await route.fulfill({ status: 200, headers, json: data });
   });
+  await mockDoulaSignIn(page, profile.email);
   await page.goto('/doula-dashboard/profile?step=documents', {
     waitUntil: 'domcontentloaded',
   });
@@ -84,7 +91,9 @@ test('P-22 owner uploads training and optional documents while payroll setup goe
   await expect(training.getByText('Required', { exact: true })).toBeVisible();
   await expect(training).toHaveClass(/border-l-amber-500/);
   await expect(
-    page.getByText('Your W-9 and direct deposit will be set up through Gusto.')
+    page
+      .getByText('Your W-9 and direct deposit will be set up through Gusto.')
+      .filter({ visible: true })
   ).toBeVisible();
   for (const type of ['w9', 'direct_deposit_form']) {
     await expect(page.getByTestId(`document-slot-${type}`)).toHaveCount(0);

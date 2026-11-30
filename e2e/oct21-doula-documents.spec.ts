@@ -86,9 +86,9 @@ test.describe('Oct 21 doula documents', () => {
       page.getByTestId('document-slot-direct_deposit_form')
     ).toHaveCount(0);
     await expect(
-      page.getByText(
-        'Your W-9 and direct deposit will be set up through Gusto.'
-      )
+      page
+        .getByText('Your W-9 and direct deposit will be set up through Gusto.')
+        .filter({ visible: true })
     ).toBeVisible();
     await expect(page.getByText(/Background Check/i)).toHaveCount(0);
     await caption(page, 'W9, direct deposit and background check are gone');

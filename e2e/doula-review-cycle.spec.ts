@@ -1,7 +1,12 @@
 import { test, expect } from '@playwright/test';
+import {
+  fictionalMfaChallenge,
+  mockDoulaSignIn,
+} from './helpers/mockDoulaSignIn';
 
 test('doula corrects requested changes, resubmits, and admin approves', async ({
   page,
+  baseURL,
 }) => {
   let role = 'doula';
   let certificate = 'uploaded';
@@ -25,10 +30,11 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
     profile_submitted_at: null as string | null,
   };
   const headers = {
-    'access-control-allow-origin': 'http://localhost:3001',
+    'access-control-allow-origin': new URL(baseURL!).origin,
     'access-control-allow-credentials': 'true',
-    'access-control-allow-headers': '*',
-    'access-control-allow-methods': '*',
+    'access-control-allow-headers':
+      'Content-Type, Authorization, X-Session-Token, X-Tenant-Id',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   };
   await page.route('http://localhost:5050/**', async (route) => {
     const req = route.request(),
@@ -42,7 +48,9 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
       records: [],
       documents: [],
     };
-    if (path === '/auth/me') data = { ...profile, role, emailVerified: true };
+    if (path === '/auth/session') data = fictionalMfaChallenge;
+    else if (path === '/auth/me')
+      data = { ...profile, role, emailVerified: true };
     else if (path.endsWith('/doulas/profile/submit')) {
       profile.profile_review_status = 'submitted';
       profile.profile_review_reason = null;
@@ -90,6 +98,7 @@ test('doula corrects requested changes, resubmits, and admin approves', async ({
       };
     await route.fulfill({ status: 200, headers, json: data });
   });
+  await mockDoulaSignIn(page, profile.email);
   await page.goto('/doula-dashboard/profile');
   await page.getByRole('button', { name: 'Review step', exact: true }).click();
   await page
