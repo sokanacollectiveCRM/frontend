@@ -60,6 +60,7 @@ import { format } from 'date-fns';
 const DEFAULT_DOCUMENT_TYPE: PortalDocumentType = 'training_certificate';
 
 interface DocFileState {
+  expirationDate?: string | null;
   documentId: string;
   fileName?: string;
   uploadedAt?: string;
@@ -543,6 +544,11 @@ export default function DocumentsTab({
                         >
                           {DOCUMENT_STATUS_LABELS[file.status] ?? file.status}
                         </Badge>
+                      )}
+                      {file.expirationDate && (
+                        <p className='text-xs text-muted-foreground'>
+                          Expires {file.expirationDate}
+                        </p>
                       )}
                       {file.fileName && (
                         <p className='text-sm text-gray-600'>

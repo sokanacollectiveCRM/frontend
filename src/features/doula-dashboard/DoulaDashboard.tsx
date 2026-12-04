@@ -227,42 +227,44 @@ export default function DoulaDashboard() {
             </p>
           </section>
         )}
-        {!firstSession && (missingDocuments.length > 0 || documentsError) && (
-          <div
-            role='status'
-            className='mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4'
-          >
-            <p className='font-medium text-amber-900'>
-              Required documents need attention
-            </p>
-            {missingDocuments.length > 0 && (
-              <p className='text-sm text-amber-800'>
-                Upload or replace: {missingDocuments.join(', ')}.
-              </p>
-            )}
-            {backgroundPending && (
-              <p className='text-sm text-amber-800'>
-                HR manages background check clearance.
-              </p>
-            )}
-            {documentsError && (
-              <p className='text-sm text-amber-800'>
-                We couldn’t check your documents. Open Documents to review their
-                status.
-              </p>
-            )}
-            <Button
-              asChild
-              size='sm'
-              className='mt-3 bg-amber-600 hover:bg-amber-700'
+        {profileChecked &&
+          !firstSession &&
+          (missingDocuments.length > 0 || documentsError) && (
+            <div
+              role='status'
+              className='mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4'
             >
-              <Link to='/doula-dashboard/profile?step=documents#profile-step-heading'>
-                Review Documents
-              </Link>
-            </Button>
-          </div>
-        )}
-        {!firstSession && !isProfileComplete && (
+              <p className='font-medium text-amber-900'>
+                Required documents need attention
+              </p>
+              {missingDocuments.length > 0 && (
+                <p className='text-sm text-amber-800'>
+                  Upload or replace: {missingDocuments.join(', ')}.
+                </p>
+              )}
+              {backgroundPending && (
+                <p className='text-sm text-amber-800'>
+                  HR manages background check clearance.
+                </p>
+              )}
+              {documentsError && (
+                <p className='text-sm text-amber-800'>
+                  We couldn’t check your documents. Open Documents to review
+                  their status.
+                </p>
+              )}
+              <Button
+                asChild
+                size='sm'
+                className='mt-3 bg-amber-600 hover:bg-amber-700'
+              >
+                <Link to='/doula-dashboard/profile?step=documents#profile-step-heading'>
+                  Review Documents
+                </Link>
+              </Button>
+            </div>
+          )}
+        {profileChecked && !firstSession && !isProfileComplete && (
           <div className='mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4'>
             <div className='flex flex-col gap-3 md:flex-row md:items-center md:justify-between'>
               <div className='flex items-start gap-3'>
