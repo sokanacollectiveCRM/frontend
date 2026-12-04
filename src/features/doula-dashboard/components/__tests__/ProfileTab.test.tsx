@@ -191,7 +191,7 @@ describe('doula profile layout', () => {
     expect(await screen.findByText(/^Saved /)).toBeVisible();
   });
 
-  it('submits for review after the final required field autosaves', async () => {
+  it('submits on request after the final required field autosaves', async () => {
     let resolveSubmission!: (value: { profile_submitted_at: string }) => void;
     vi.mocked(api.submitDoulaProfile).mockImplementationOnce(
       () =>
@@ -231,6 +231,10 @@ describe('doula profile layout', () => {
         ),
       { timeout: 2000 }
     );
+    expect(api.submitDoulaProfile).not.toHaveBeenCalled();
+    const submit = screen.getByRole('button', { name: 'Submit for Review' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
     await waitFor(() =>
       expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1)
     );
@@ -279,21 +283,19 @@ describe('doula profile layout', () => {
       name: 'Profile setup progress',
     });
     await waitFor(() =>
-      expect(progress).toHaveAttribute('aria-valuenow', '75')
+      expect(progress).toHaveAttribute('aria-valuenow', '77')
     );
 
     fireEvent.change(await screen.findByLabelText('About me (bio)'), {
       target: { value: 'The final fictional required profile detail' },
     });
 
-    await waitFor(
-      () => expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1),
-      { timeout: 2000 }
-    );
+    await waitFor(() => expect(api.updateDoulaProfile).toHaveBeenCalled());
+    expect(api.submitDoulaProfile).not.toHaveBeenCalled();
     await waitFor(() =>
-      expect(progress).toHaveAttribute('aria-valuenow', '83')
+      expect(progress).toHaveAttribute('aria-valuenow', '85')
     );
-    expect(screen.getByText(/10 of 12 required/)).toBeVisible();
+    expect(screen.getByText(/11 of 13 required/)).toBeVisible();
     expect(
       screen.queryByText(/your setup is complete/i)
     ).not.toBeInTheDocument();
@@ -654,24 +656,22 @@ describe('doula profile layout', () => {
       )
     );
   });
-  it('automatically submits a complete profile and has no manual submit button', async () => {
+  it('keeps a complete profile in draft until Submit for Review is clicked', async () => {
     profile = {
       ...initial,
       account_status: 'pending',
       profile_review_status: 'draft',
     };
     render(<ProfileTab />);
+    const submit = await screen.findByRole('button', {
+      name: 'Submit for Review',
+    });
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(api.submitDoulaProfile).not.toHaveBeenCalled();
+    fireEvent.click(submit);
     await waitFor(() =>
       expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1)
     );
-    expect(
-      await screen.findByText('Profile Status: Pending Review')
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', {
-        name: /Mark profile complete|Resubmit for review/,
-      })
-    ).not.toBeInTheDocument();
   });
   it('does not auto-submit before required documents are ready', async () => {
     profile = {
@@ -715,6 +715,10 @@ it('refreshes document readiness without navigating away or losing edits', async
     expect(screen.getByText('Ready for admin review')).toBeInTheDocument()
   );
   fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
+  const submit = screen.getByRole('button', { name: 'Submit for Review' });
+  await waitFor(() => expect(submit).toBeEnabled());
+  expect(api.submitDoulaProfile).not.toHaveBeenCalled();
+  fireEvent.click(submit);
   await waitFor(() => expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1));
 });
 
@@ -1134,53 +1138,21 @@ describe('P-13 required step guards', () => {
       '3'
     );
   });
-  it('marks unavailable dates red, blocks navigation and saves, and clears errors when completed', async () => {
+  it('keeps scheduling link setup separate from availability settings', async () => {
     await open('Scheduling');
-    fireEvent.change(screen.getByLabelText('Availability Status'), {
-      target: { value: 'unavailable' },
-    });
-    for (const label of ['Unavailable From', 'Unavailable Until']) {
-      expect(screen.getByLabelText(label)).toBeRequired();
-      expect(screen.getByLabelText(label)).toHaveAttribute(
-        'aria-invalid',
-        'true'
-      );
-      expect(screen.getByLabelText(label)).toHaveClass('border-red-600');
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Review step' }));
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '5'
-    );
-    fireEvent.submit(document.querySelector('form')!);
-    expect(api.updateDoulaProfile).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Unavailable From'), {
-      target: { value: '2026-11-01' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Next', exact: true }));
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '5'
-    );
-    fireEvent.change(screen.getByLabelText('Unavailable Until'), {
-      target: { value: '2026-11-02' },
-    });
-    for (const label of ['Unavailable From', 'Unavailable Until']) {
-      expect(screen.getByLabelText(label)).not.toHaveClass('border-red-600');
-      expect(screen.getByLabelText(label)).toHaveAttribute(
-        'aria-invalid',
-        'false'
-      );
+    expect(screen.getByLabelText('Scheduling Link')).toBeVisible();
+    for (const label of [
+      'Availability Status',
+      'Availability Note',
+      'Unavailable From',
+      'Unavailable Until',
+    ]) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     }
     fireEvent.click(screen.getByRole('button', { name: 'Review step' }));
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
       '7'
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Scheduling step' }));
-    fireEvent.change(screen.getByLabelText('Availability Status'), {
-      target: { value: 'available' },
-    });
-    expect(screen.queryByLabelText('Unavailable From')).not.toBeInTheDocument();
   });
 });

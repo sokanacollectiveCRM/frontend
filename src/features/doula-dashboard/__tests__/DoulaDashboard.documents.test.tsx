@@ -45,7 +45,7 @@ it('flags missing and rejected required documents at the dashboard top and refre
     /W-9|Direct deposit/i
   );
   expect(
-    screen.getByText(/awaiting HR\/payroll clearance/)
+    screen.getByText(/HR manages background check clearance/)
   ).toBeInTheDocument();
   expect(
     screen.getByRole('link', { name: 'Review Documents' })
@@ -56,9 +56,9 @@ it('flags missing and rejected required documents at the dashboard top and refre
   await waitFor(() =>
     expect(
       screen.getByRole('progressbar', { name: 'Profile setup progress' })
-    ).toHaveAttribute('aria-valuenow', '75')
+    ).toHaveAttribute('aria-valuenow', '77')
   );
-  expect(screen.getByText(/9 of 12 required/)).toBeVisible();
+  expect(screen.getByText(/10 of 13 required/)).toBeVisible();
   expect(screen.queryByText(/liability insurance/i)).not.toBeInTheDocument();
   vi.mocked(getDoulaDocuments).mockResolvedValue({
     documents: ['training_certificate'].map((documentType) => ({
@@ -77,7 +77,7 @@ it('flags missing and rejected required documents at the dashboard top and refre
   expect(
     screen.getByRole('progressbar', { name: 'Profile setup progress' })
   ).toHaveAttribute('aria-valuenow', '100');
-  expect(screen.getByText(/12 of 12 required/)).toBeVisible();
+  expect(screen.getByText(/13 of 13 required/)).toBeVisible();
   expect(screen.getByText(/profile, background check/i)).toBeVisible();
 });
 it('shows a retry path if document status cannot be loaded', async () => {

@@ -1581,24 +1581,23 @@ export default function ProfileTab({
           )}
         </div>
         <div className='flex gap-2'>
-          {isEditing &&
-            ['draft', 'changes_requested'].includes(
-              profile.profile_review_status || 'draft'
-            ) && (
-              <Button
-                type='button'
-                onClick={submitForReview}
-                disabled={
-                  isSaving ||
-                  checkingDocuments ||
-                  !hasRequiredUploads ||
-                  getMissingRequiredFields(formData).length > 0 ||
-                  hasUnsavedChanges
-                }
-              >
-                Submit for Review
-              </Button>
-            )}
+          {['draft', 'changes_requested'].includes(
+            profile.profile_review_status || 'draft'
+          ) && (
+            <Button
+              type='button'
+              onClick={submitForReview}
+              disabled={
+                isSaving ||
+                checkingDocuments ||
+                !hasRequiredUploads ||
+                getMissingRequiredFields(formData).length > 0 ||
+                hasUnsavedChanges
+              }
+            >
+              Submit for Review
+            </Button>
+          )}
           {isEditing ? (
             <>
               <Button
