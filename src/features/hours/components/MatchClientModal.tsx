@@ -1,3 +1,4 @@
+import { fetchMatchingCredentials } from '@/features/medicaid-credentialing/api';
 import { useState, useEffect, useRef } from 'react';
 import { logFailure } from '@/utils/safeLog';
 import {
@@ -20,13 +21,26 @@ import {
 } from '@/common/components/ui/select';
 import { Textarea } from '@/common/components/ui/textarea';
 import { LoadingOverlay } from '@/common/components/loading/LoadingOverlay';
-import { getMatchingClients, matchDoulaWithClient, type MatchingClient } from '@/api/admin/adminService';
+import {
+  getMatchingClients,
+  matchDoulaWithClient,
+  type MatchingClient,
+} from '@/api/admin/adminService';
 import {
   ASSIGNMENT_ROLE_OPTIONS,
   type DoulaAssignmentRole,
 } from '@/api/clients/doulaAssignments';
 import { toast } from 'sonner';
-import { Search, User, Mail, Phone, Calendar, Building2, ChevronDown, X } from 'lucide-react';
+import {
+  Search,
+  User,
+  Mail,
+  Phone,
+  Calendar,
+  Building2,
+  ChevronDown,
+  X,
+} from 'lucide-react';
 import { format } from 'date-fns';
 
 interface MatchClientModalProps {
@@ -49,7 +63,12 @@ export function MatchClientModal({
 }: MatchClientModalProps) {
   const [clients, setClients] = useState<MatchingClient[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string>('');
-  const [selectedRole, setSelectedRole] = useState<DoulaAssignmentRole>('primary');
+  const [selectedRole, setSelectedRole] =
+    useState<DoulaAssignmentRole>('primary');
+  const [credentialCheck, setCredentialCheck] = useState<{
+    clientId: string;
+    reasons: string[];
+  } | null>(null);
   const [notes, setNotes] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [fetchingClients, setFetchingClients] = useState(false);
@@ -93,6 +112,38 @@ export function MatchClientModal({
     }
   }, [showDropdown]);
 
+  useEffect(() => {
+    if (!isOpen || !selectedClientId) return;
+    let active = true;
+    void fetchMatchingCredentials(selectedClientId)
+      .then((data) => {
+        if (!active) return;
+        const doulaStatus = data.candidates.find(
+          (candidate) => candidate.id === doula.id
+        );
+        setCredentialCheck({
+          clientId: selectedClientId,
+          reasons: data.medicaid
+            ? (doulaStatus?.reasons ?? ['Doula is outside this organization.'])
+            : [],
+        });
+      })
+      .catch(() => {
+        if (active)
+          setCredentialCheck({
+            clientId: selectedClientId,
+            reasons: ['Could not check matching credentials.'],
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [doula.id, isOpen, selectedClientId]);
+
+  const credentialReasons =
+    credentialCheck?.clientId === selectedClientId
+      ? credentialCheck.reasons
+      : null;
   const fetchMatchingClients = async () => {
     try {
       setFetchingClients(true);
@@ -115,6 +166,7 @@ export function MatchClientModal({
       return;
     }
 
+    if (!credentialReasons || credentialReasons.length) return;
     setLoading(true);
     setError(null);
 
@@ -125,15 +177,14 @@ export function MatchClientModal({
         notes.trim() || undefined,
         selectedRole
       );
-      
+
       toast.success(
         `Successfully matched ${doula.first_name} ${doula.last_name} with client`
       );
       onSuccess();
       onClose();
     } catch (err: any) {
-      const errorMessage =
-        err.message || 'Failed to match doula with client';
+      const errorMessage = err.message || 'Failed to match doula with client';
       setError(errorMessage);
       toast.error(errorMessage);
     } finally {
@@ -199,7 +250,8 @@ export function MatchClientModal({
             {/* Client Selection */}
             <div className='space-y-2'>
               <Label htmlFor='client-select'>
-                Select Client (Matching Phase Only) <span className='text-red-500'>*</span>
+                Select Client (Matching Phase Only){' '}
+                <span className='text-red-500'>*</span>
               </Label>
 
               {fetchingClients ? (
@@ -212,7 +264,8 @@ export function MatchClientModal({
                     No clients in matching phase
                   </p>
                   <p className='text-xs text-amber-600'>
-                    Clients must have status 'matching' to be assigned to doulas.
+                    Clients must have status 'matching' to be assigned to
+                    doulas.
                   </p>
                 </div>
               ) : (
@@ -224,7 +277,11 @@ export function MatchClientModal({
                       <Input
                         ref={inputRef}
                         type='text'
-                        placeholder={selectedClient ? selectedClient.name : 'Search clients by name or email...'}
+                        placeholder={
+                          selectedClient
+                            ? selectedClient.name
+                            : 'Search clients by name or email...'
+                        }
                         value={searchTerm}
                         onChange={(e) => {
                           setSearchTerm(e.target.value);
@@ -256,7 +313,9 @@ export function MatchClientModal({
                       >
                         {filteredClients.length === 0 ? (
                           <div className='p-4 text-center text-sm text-gray-500'>
-                            {searchTerm ? 'No clients match your search' : 'No clients available'}
+                            {searchTerm
+                              ? 'No clients match your search'
+                              : 'No clients available'}
                           </div>
                         ) : (
                           filteredClients.map((client) => (
@@ -264,23 +323,37 @@ export function MatchClientModal({
                               key={client.id}
                               onClick={() => handleClientSelect(client)}
                               className={`px-4 py-3 cursor-pointer hover:bg-gray-50 border-b border-gray-100 last:border-b-0 ${
-                                selectedClientId === client.id ? 'bg-blue-50' : ''
+                                selectedClientId === client.id
+                                  ? 'bg-blue-50'
+                                  : ''
                               }`}
                             >
                               <div className='flex items-start justify-between'>
                                 <div className='flex-1'>
-                                  <div className='font-medium text-gray-900'>{client.name}</div>
-                                  <div className='text-sm text-gray-500 mt-1'>{client.email}</div>
+                                  <div className='font-medium text-gray-900'>
+                                    {client.name}
+                                  </div>
+                                  <div className='text-sm text-gray-500 mt-1'>
+                                    {client.email}
+                                  </div>
                                   <div className='flex flex-wrap gap-2 mt-2 text-xs text-gray-400'>
                                     {client.serviceNeeded && (
-                                      <span>Service: {client.serviceNeeded}</span>
+                                      <span>
+                                        Service: {client.serviceNeeded}
+                                      </span>
                                     )}
                                     {client.dueDate && (
                                       <span>
-                                        Due: {format(new Date(client.dueDate), 'MMM dd, yyyy')}
+                                        Due:{' '}
+                                        {format(
+                                          new Date(client.dueDate),
+                                          'MMM dd, yyyy'
+                                        )}
                                       </span>
                                     )}
-                                    {client.phoneNumber && <span>Phone: {client.phoneNumber}</span>}
+                                    {client.phoneNumber && (
+                                      <span>Phone: {client.phoneNumber}</span>
+                                    )}
                                   </div>
                                 </div>
                                 {selectedClientId === client.id && (
@@ -346,7 +419,10 @@ export function MatchClientModal({
                             <div>
                               <span className='text-gray-600'>Due Date:</span>{' '}
                               <span className='font-medium text-gray-900'>
-                                {format(new Date(selectedClient.dueDate), 'MMM dd, yyyy')}
+                                {format(
+                                  new Date(selectedClient.dueDate),
+                                  'MMM dd, yyyy'
+                                )}
                               </span>
                             </div>
                           </div>
@@ -406,6 +482,12 @@ export function MatchClientModal({
               />
             </div>
 
+            {credentialReasons && credentialReasons.length > 0 && (
+              <p role='status' className='text-sm text-red-800'>
+                {credentialReasons.join(' ? ')}
+              </p>
+            )}
+
             {/* Error Message */}
             {error && (
               <div className='bg-red-50 border border-red-200 rounded-lg p-3'>
@@ -425,7 +507,13 @@ export function MatchClientModal({
               </Button>
               <Button
                 type='submit'
-                disabled={loading || !selectedClientId || clients.length === 0}
+                disabled={
+                  loading ||
+                  !selectedClientId ||
+                  clients.length === 0 ||
+                  !credentialReasons ||
+                  credentialReasons.length > 0
+                }
               >
                 {loading ? 'Matching...' : 'Match Client'}
               </Button>
@@ -436,4 +524,3 @@ export function MatchClientModal({
     </Dialog>
   );
 }
-

@@ -1,3 +1,4 @@
+import { isAdminRole } from '@/common/auth/roles';
 import { NoOrganizationScreen } from '@/common/components/routes/OrganizationAccessScreens';
 import { AccessDenied } from '@/common/components/routes/AccessDenied';
 import {
@@ -67,6 +68,9 @@ export function NonBillingOnlyRoute() {
   if ((isLoading || isClientLoading) && !user) {
     return <SessionLoading />;
   }
+
+  if (user?.role === 'medicaid_coordinator')
+    return <Navigate to='/medicaid-credentialing' replace />;
 
   if (isBillingOnlyRole(user?.role)) {
     return <Navigate to={getBillingHomePath()} replace />;
@@ -138,4 +142,18 @@ export function StaffCrmRoute() {
   }
 
   return <Outlet />;
+}
+
+export function MedicaidCredentialingRoute() {
+  const { user, isLoading } = useUser();
+  if (isLoading && !user) return <SessionLoading />;
+  if (
+    user?.role === 'medicaid_coordinator' ||
+    isAdminRole(user?.role) ||
+    isBillingOnlyRole(user?.role)
+  )
+    return <Outlet />;
+  return (
+    <AccessDenied description='This workspace is limited to Medicaid coordinators, administrators, and billing staff.' />
+  );
 }

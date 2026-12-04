@@ -113,7 +113,11 @@ export async function matchDoulaWithClient(
     const error = await response.json().catch(() => ({
       error: 'Failed to match doula with client',
     }));
-    throw new Error(error.error || error.message || 'Failed to match doula with client');
+    throw new Error(
+      Array.isArray(error.reasons)
+        ? error.reasons.join('. ')
+        : error.error || error.message || 'Failed to match doula with client'
+    );
   }
 
   return response.json();

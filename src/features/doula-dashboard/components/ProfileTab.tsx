@@ -33,13 +33,9 @@ import { Checkbox } from '@/common/components/ui/checkbox';
 import { Badge } from '@/common/components/ui/badge';
 import { LoadingOverlay } from '@/common/components/loading/LoadingOverlay';
 import {
-  createDoulaAvailability,
-  deleteDoulaAvailability,
-  getDoulaAvailability,
   getDoulaProfile,
   getDoulaDocuments,
   submitDoulaProfile,
-  updateDoulaAvailability,
   updateDoulaProfile,
   uploadDoulaProfilePicture,
   type DoulaProfile,
@@ -57,14 +53,12 @@ import {
   toggleRaceEthnicitySelection,
 } from '@/features/doula-dashboard/doulaDemographics';
 import type { ProfileCompletionStatus } from '@/features/doula-dashboard/doulaDashboardTypes';
-import { getDoulaSchedulingInfo } from '@/common/utils/doulaScheduling';
 
 interface ProfileTabProps {
   onProfileStatusChange?: (status: ProfileCompletionStatus) => void;
   initialStep?: 'documents';
 }
 
-let cachedProfile: DoulaProfile | null = null;
 const PROFILE_STEPS = [
   'About you',
   'Address',
@@ -77,6 +71,7 @@ const PROFILE_STEPS = [
 
 const REQUIRED_TEXT_FIELDS = [
   'firstname',
+  'date_of_birth',
   'lastname',
   'address',
   'city',
@@ -89,6 +84,7 @@ type RequiredTextField = (typeof REQUIRED_TEXT_FIELDS)[number];
 
 const FIELD_LABELS: Record<RequiredTextField, string> = {
   firstname: 'First Name',
+  date_of_birth: 'Birthday',
   lastname: 'Last Name',
   address: 'Address',
   city: 'City',
@@ -97,14 +93,7 @@ const FIELD_LABELS: Record<RequiredTextField, string> = {
   bio: 'Bio',
 };
 
-function normalizeDateOnly(value: string | null | undefined): string {
-  const raw = String(value ?? '').trim();
-  if (!raw) return '';
-  return raw.includes('T') ? raw.slice(0, 10) : raw;
-}
-
 function profileToFormData(profile: DoulaProfile): UpdateProfileData {
-  const schedulingInfo = getDoulaSchedulingInfo(profile);
   return {
     phone_number: formatPhone(profile.phone_number || ''),
     firstname: profile.firstname || '',
@@ -125,20 +114,10 @@ function profileToFormData(profile: DoulaProfile): UpdateProfileData {
     certifications: (profile.certifications ?? []).filter(
       hasCertificationDetails
     ),
-    scheduling_url: schedulingInfo.schedulingUrl || '',
-    availability_status:
-      profile.availability_status ||
-      (schedulingInfo.availabilityStatus !== 'unknown'
-        ? schedulingInfo.availabilityStatus
-        : 'available'),
-    availability_note:
-      profile.availability_note || schedulingInfo.availabilityMessage || '',
-    unavailable_from: normalizeDateOnly(
-      profile.unavailable_from || schedulingInfo.unavailableFrom
-    ),
-    unavailable_until: normalizeDateOnly(
-      profile.unavailable_until || schedulingInfo.unavailableUntil
-    ),
+    scheduling_url: profile.scheduling_url || '',
+    date_of_birth: profile.date_of_birth || '',
+    npi: profile.npi || '',
+    business_name: profile.business_name || '',
     gender: profile.gender || '',
     pronouns: profile.pronouns || '',
     race_ethnicity: normalizeRaceEthnicityFromApi(profile.race_ethnicity),
@@ -162,21 +141,13 @@ const getMissingRequiredFields = (data: UpdateProfileData): string[] => {
   return missing;
 };
 
-function toStartOfDayIso(dateValue: string): string {
-  return new Date(`${normalizeDateOnly(dateValue)}T00:00:00`).toISOString();
-}
-
-function toEndOfDayIso(dateValue: string): string {
-  return new Date(`${normalizeDateOnly(dateValue)}T23:59:59.999`).toISOString();
-}
-
 export default function ProfileTab({
   onProfileStatusChange,
   initialStep,
 }: ProfileTabProps) {
   const { setUser } = useUser();
-  const [profile, setProfile] = useState<DoulaProfile | null>(cachedProfile);
-  const [isLoading, setIsLoading] = useState(!cachedProfile);
+  const [profile, setProfile] = useState<DoulaProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [autosaveState, setAutosaveState] = useState<
     'saved' | 'saving' | 'error'
@@ -199,15 +170,12 @@ export default function ProfileTab({
     }
   }, [initialStep]);
   const editingInitialized = useRef(false);
-  const autoSubmissionKey = useRef<string | null>(null);
   const [stepDirection, setStepDirection] = useState(1);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const savingRef = useRef(false);
   const autosaveInFlight = useRef(false);
-  const hasLoadedForm = useRef(Boolean(cachedProfile));
-  const lastAutosaved = useRef(
-    cachedProfile ? JSON.stringify(profileToFormData(cachedProfile)) : ''
-  );
+  const hasLoadedForm = useRef(false);
+  const lastAutosaved = useRef('');
   const latestFormData = useRef<UpdateProfileData>({});
   const [checkingDocuments, setCheckingDocuments] = useState(true);
 
@@ -266,6 +234,9 @@ export default function ProfileTab({
     zip_code: '',
     bio: '',
     scheduling_url: '',
+    date_of_birth: '',
+    npi: '',
+    business_name: '',
     availability_status: 'available',
     availability_note: '',
     unavailable_from: '',
@@ -306,7 +277,7 @@ export default function ProfileTab({
           autosave: true,
         });
         setProfile(updated);
-        cachedProfile = updated;
+
         const missingFields = getMissingRequiredFields(
           profileToFormData(updated)
         );
@@ -342,7 +313,6 @@ export default function ProfileTab({
         }
 
         setProfile(data);
-        cachedProfile = data;
 
         const newFormData = profileToFormData(data);
         setFormData(newFormData);
@@ -371,7 +341,7 @@ export default function ProfileTab({
   );
 
   useEffect(() => {
-    void fetchProfile(!cachedProfile);
+    void fetchProfile();
   }, [fetchProfile]);
 
   useEffect(() => {
@@ -381,7 +351,7 @@ export default function ProfileTab({
     return () => window.clearTimeout(timer);
   }, [formData, isEditing, isSaving, saveProfileNow]);
 
-  useEffect(() => {
+  const submitForReview = () => {
     if (
       !profile ||
       isLoading ||
@@ -405,23 +375,6 @@ export default function ProfileTab({
       return;
     }
 
-    const submissionKey = [
-      profile.id,
-      reviewStatus,
-      profile.profile_review_version ?? 0,
-      hasRequiredUploads,
-      formData.firstname,
-      formData.lastname,
-      formData.phone_number,
-      formData.address,
-      formData.city,
-      formData.state,
-      formData.zip_code,
-      formData.bio,
-    ].join(':');
-    if (autoSubmissionKey.current === submissionKey) return;
-    autoSubmissionKey.current = submissionKey;
-
     savingRef.current = true;
     setIsSubmittingReview(true);
     setIsSaving(true);
@@ -433,13 +386,13 @@ export default function ProfileTab({
           profile_review_status: 'submitted',
         };
         setProfile(updatedProfile);
-        cachedProfile = updatedProfile;
+
         toast.success(
           'Your complete profile was sent to the Sokana team for review.'
         );
       })
       .catch((error: unknown) => {
-        logFailure('doula-dashboard', 'profiletab_auto_submit_failed');
+        logFailure('doula-dashboard', 'profiletab_submit_failed');
         toast.error(
           error instanceof Error
             ? error.message
@@ -451,16 +404,7 @@ export default function ProfileTab({
         setIsSubmittingReview(false);
         setIsSaving(false);
       });
-  }, [
-    profile,
-    isLoading,
-    isSaving,
-    autosaveState,
-    hasUnsavedChanges,
-    checkingDocuments,
-    hasRequiredUploads,
-    formData,
-  ]);
+  };
 
   const handleInputChange = (
     e: React.ChangeEvent<
@@ -510,7 +454,7 @@ export default function ProfileTab({
         await preloadProfileImage(updated.profile_picture);
       }
       setProfile(updated);
-      cachedProfile = updated;
+
       setUser((current) =>
         current
           ? {
@@ -531,6 +475,10 @@ export default function ProfileTab({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (profile?.profile_review_status !== 'approved') {
+      await saveProfileNow();
+      return;
+    }
     if (savingRef.current) return;
     // If the user typed a language but didn't press Enter/Add, include it on submit.
     const pendingLanguage = languageDraft.trim();
@@ -613,74 +561,20 @@ export default function ProfileTab({
       return;
     }
 
-    if (
-      nextFormData.availability_status === 'unavailable' &&
-      (!nextFormData.unavailable_from || !nextFormData.unavailable_until)
-    ) {
-      showStep(
-        4,
-        !nextFormData.unavailable_from
-          ? 'unavailable_from'
-          : 'unavailable_until'
-      );
-      toast.error(
-        'Unavailable doulas must include both an unavailable start and end date.'
-      );
-      return;
-    }
-
     savingRef.current = true;
     setIsSaving(true);
 
     // Log the form data being submitted
 
     try {
-      const {
-        availability_status,
-        availability_note,
-        unavailable_from,
-        unavailable_until,
-        ...profilePayload
-      } = nextFormData;
+      const profilePayload = { ...nextFormData };
       delete profilePayload.country;
-
-      const desiredStatus = availability_status || 'available';
+      delete profilePayload.availability_status;
+      delete profilePayload.availability_note;
+      delete profilePayload.unavailable_from;
+      delete profilePayload.unavailable_until;
       await updateDoulaProfile(profilePayload);
       lastAutosaved.current = JSON.stringify(nextFormData);
-
-      const availabilitySnapshot = await getDoulaAvailability();
-      const unavailableRecords = availabilitySnapshot.records.filter(
-        (record) => record.availabilityStatus === 'unavailable'
-      );
-
-      if (desiredStatus === 'unavailable') {
-        if (!unavailable_from || !unavailable_until) {
-          throw new Error(
-            'Unavailable doulas must include both an unavailable start and end date.'
-          );
-        }
-
-        const availabilityPayload = {
-          startAt: toStartOfDayIso(String(unavailable_from)),
-          endAt: toEndOfDayIso(String(unavailable_until)),
-          availabilityStatus: 'unavailable' as const,
-          reason: availability_note || null,
-        };
-
-        if (unavailableRecords.length > 0) {
-          await updateDoulaAvailability(
-            unavailableRecords[0].id,
-            availabilityPayload
-          );
-        } else {
-          await createDoulaAvailability(availabilityPayload);
-        }
-      } else if (unavailableRecords.length > 0) {
-        await Promise.all(
-          unavailableRecords.map((record) => deleteDoulaAvailability(record.id))
-        );
-      }
-
       await fetchProfile(false);
       setIsEditing(false);
 
@@ -710,7 +604,7 @@ export default function ProfileTab({
   };
   const validateStepsBefore = (next: number) => {
     const fieldsByStep: RequiredTextField[][] = [
-      ['firstname', 'lastname', 'bio'],
+      ['firstname', 'lastname', 'bio', 'date_of_birth'],
       ['address', 'city', 'state', 'zip_code'],
     ];
     for (let step = 0; step < next; step++) {
@@ -748,20 +642,6 @@ export default function ProfileTab({
         );
         showStep(3);
         return false;
-      }
-      if (step === 4 && formData.availability_status === 'unavailable') {
-        const missingDate = !formData.unavailable_from
-          ? 'unavailable_from'
-          : !formData.unavailable_until
-            ? 'unavailable_until'
-            : null;
-        if (missingDate) {
-          toast.error(
-            'Unavailable doulas must include both an unavailable start and end date.'
-          );
-          showStep(4, missingDate);
-          return false;
-        }
       }
     }
     return true;
@@ -812,7 +692,7 @@ export default function ProfileTab({
                 {autosaveState === 'saving'
                   ? 'Saving…'
                   : autosaveState === 'error'
-                    ? 'Autosave failed — use Save Changes to retry'
+                    ? 'Autosave failed — use Save Progress to retry'
                     : savedAt
                       ? `Saved ${savedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
                       : 'Autosave on'}
@@ -824,7 +704,7 @@ export default function ProfileTab({
             {isEditing && (
               <Button
                 type='submit'
-                aria-label='Save changes at top'
+                aria-label='Save progress at top'
                 aria-busy={isSaving}
                 disabled={isSaving}
               >
@@ -832,7 +712,7 @@ export default function ProfileTab({
                   ? 'Submitting for review…'
                   : isSaving
                     ? 'Saving…'
-                    : 'Save Changes'}
+                    : 'Save Progress'}
               </Button>
             )}
           </div>
@@ -917,6 +797,38 @@ export default function ProfileTab({
                 : ''
             }
           >
+            {isEditing && (
+              <div className='grid gap-3 sm:grid-cols-3'>
+                <label>
+                  Birthday
+                  <Input
+                    type='date'
+                    name='date_of_birth'
+                    value={formData.date_of_birth || ''}
+                    onChange={handleInputChange}
+                  />
+                </label>
+                <label title='Optional unless you will serve Medicaid clients.'>
+                  NPI (optional)
+                  <Input
+                    inputMode='numeric'
+                    maxLength={10}
+                    name='npi'
+                    value={formData.npi || ''}
+                    onChange={handleInputChange}
+                  />
+                </label>
+                <label title='Enter the business name used on your W-9, if applicable.'>
+                  Business Name (if applicable)
+                  <Input
+                    maxLength={200}
+                    name='business_name'
+                    value={formData.business_name || ''}
+                    onChange={handleInputChange}
+                  />
+                </label>
+              </div>
+            )}
             {isEditing ? (
               <>
                 <section className='space-y-4' aria-label='Basic info'>
@@ -1304,7 +1216,7 @@ export default function ProfileTab({
               ) : (
                 <section aria-label='Saved certifications'>
                   <h3 className='mb-3 font-semibold'>
-                    Certifications &amp; training
+                    Certifications &amp; trainings
                   </h3>
                   <CertificationsList
                     certifications={profile.certifications ?? []}
@@ -1317,167 +1229,25 @@ export default function ProfileTab({
           <div
             id='profile-panel-4'
             hidden={activeStep !== 4}
-            className={
-              activeStep === 4
-                ? `animate-in fade-in duration-200 motion-reduce:animate-none ${stepDirection > 0 ? 'slide-in-from-right-2' : 'slide-in-from-left-2'}`
-                : ''
-            }
+            className='space-y-3'
           >
+            <Label htmlFor='scheduling_url'>Scheduling Link</Label>
             {isEditing ? (
-              <>
-                <div className='space-y-4'>
-                  <div className='mt-4 space-y-4'>
-                    <div className='space-y-2'>
-                      <Label htmlFor='scheduling_url'>Scheduling Link</Label>
-                      <Input
-                        id='scheduling_url'
-                        name='scheduling_url'
-                        type='url'
-                        value={formData.scheduling_url || ''}
-                        onChange={handleInputChange}
-                        placeholder='https://calendly.com/your-link'
-                      />
-                    </div>
-
-                    <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-                      <div className='space-y-2'>
-                        <Label htmlFor='availability_status'>
-                          Availability Status
-                        </Label>
-                        <select
-                          id='availability_status'
-                          name='availability_status'
-                          value={formData.availability_status || 'available'}
-                          onChange={handleInputChange}
-                          className='flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm'
-                        >
-                          <option value='available'>Available</option>
-                          <option value='unavailable'>Unavailable</option>
-                        </select>
-                      </div>
-                      <div className='space-y-2'>
-                        <Label htmlFor='availability_note'>
-                          Availability Note
-                        </Label>
-                        <Input
-                          id='availability_note'
-                          name='availability_note'
-                          value={formData.availability_note || ''}
-                          onChange={handleInputChange}
-                          placeholder='Optional note for admins and families'
-                        />
-                      </div>
-                    </div>
-
-                    {(formData.availability_status || 'available') ===
-                      'unavailable' && (
-                      <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-                        <div className='space-y-2'>
-                          <Label
-                            htmlFor='unavailable_from'
-                            className={
-                              !formData.unavailable_from ? 'text-red-600' : ''
-                            }
-                          >
-                            Unavailable From
-                          </Label>
-                          <Input
-                            id='unavailable_from'
-                            required
-                            aria-invalid={!formData.unavailable_from}
-                            aria-describedby={
-                              !formData.unavailable_from
-                                ? 'unavailable_from-required'
-                                : undefined
-                            }
-                            className={
-                              !formData.unavailable_from
-                                ? 'border-red-600 focus-visible:ring-red-600'
-                                : ''
-                            }
-                            name='unavailable_from'
-                            type='date'
-                            value={
-                              formData.unavailable_from
-                                ? String(formData.unavailable_from).slice(0, 10)
-                                : ''
-                            }
-                            onChange={handleInputChange}
-                          />
-                          {!formData.unavailable_from && (
-                            <p
-                              id='unavailable_from-required'
-                              className='text-sm text-red-600'
-                            >
-                              Unavailable From is required
-                            </p>
-                          )}
-                        </div>
-                        <div className='space-y-2'>
-                          <Label
-                            htmlFor='unavailable_until'
-                            className={
-                              !formData.unavailable_until ? 'text-red-600' : ''
-                            }
-                          >
-                            Unavailable Until
-                          </Label>
-                          <Input
-                            id='unavailable_until'
-                            required
-                            aria-invalid={!formData.unavailable_until}
-                            aria-describedby={
-                              !formData.unavailable_until
-                                ? 'unavailable_until-required'
-                                : undefined
-                            }
-                            className={
-                              !formData.unavailable_until
-                                ? 'border-red-600 focus-visible:ring-red-600'
-                                : ''
-                            }
-                            name='unavailable_until'
-                            type='date'
-                            value={
-                              formData.unavailable_until
-                                ? String(formData.unavailable_until).slice(
-                                    0,
-                                    10
-                                  )
-                                : ''
-                            }
-                            onChange={handleInputChange}
-                          />
-                          {!formData.unavailable_until && (
-                            <p
-                              id='unavailable_until-required'
-                              className='text-sm text-red-600'
-                            >
-                              Unavailable Until is required
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </>
+              <Input
+                id='scheduling_url'
+                type='url'
+                name='scheduling_url'
+                placeholder='https://calendly.com/your-link'
+                value={formData.scheduling_url || ''}
+                onChange={handleInputChange}
+              />
             ) : (
-              <dl className='grid grid-cols-1 gap-5 text-sm sm:grid-cols-2'>
-                {[
-                  ['Scheduling link', profile.scheduling_url],
-                  ['Availability', profile.availability_status],
-                  ['Availability note', profile.availability_note],
-                  ['Unavailable from', profile.unavailable_from],
-                  ['Unavailable until', profile.unavailable_until],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt className='font-semibold'>{label}</dt>
-                    <dd className='break-words'>{value || 'Not provided'}</dd>
-                  </div>
-                ))}
-              </dl>
+              <p>{profile.scheduling_url || 'No scheduling link added'}</p>
             )}
+            <p className='text-sm text-muted-foreground'>
+              Optional during setup. Manage your status in Availability.
+              Families see scheduling once your profile is approved and active.
+            </p>
           </div>
           <div
             id='profile-panel-5'
@@ -1720,9 +1490,9 @@ export default function ProfileTab({
                       <p>
                         Correct the items above, replace or remove any rejected
                         documents in the Documents step, and save your profile.
-                        It will be sent for review automatically once all
-                        required information and documents are complete. Your
-                        dashboard tools remain available.
+                        Click Submit for Review once all required information
+                        and documents are complete. Your dashboard tools remain
+                        available.
                       </p>
                     </div>
                   )}
@@ -1764,7 +1534,7 @@ export default function ProfileTab({
                       : 'Required profile fields are complete.'}{' '}
                     {hasRequiredDocuments
                       ? 'Required documents uploaded and background check cleared.'
-                      : 'Required documents or background check clearance still needed in Documents.'}
+                      : 'Review the Documents step for your uploads and HR clearance status.'}
                   </p>
                   <Badge>
                     {isSubmittingReview
@@ -1772,7 +1542,7 @@ export default function ProfileTab({
                       : profile.profile_review_status === 'approved'
                         ? 'Profile approved'
                         : profile.profile_review_status === 'submitted'
-                          ? 'Waiting for admin review'
+                          ? 'Profile Status: Pending Review'
                           : profile.profile_review_status ===
                               'changes_requested'
                             ? 'Changes requested'
@@ -1811,6 +1581,24 @@ export default function ProfileTab({
           )}
         </div>
         <div className='flex gap-2'>
+          {isEditing &&
+            ['draft', 'changes_requested'].includes(
+              profile.profile_review_status || 'draft'
+            ) && (
+              <Button
+                type='button'
+                onClick={submitForReview}
+                disabled={
+                  isSaving ||
+                  checkingDocuments ||
+                  !hasRequiredUploads ||
+                  getMissingRequiredFields(formData).length > 0 ||
+                  hasUnsavedChanges
+                }
+              >
+                Submit for Review
+              </Button>
+            )}
           {isEditing ? (
             <>
               <Button
@@ -1832,7 +1620,7 @@ export default function ProfileTab({
                   ? 'Submitting for review…'
                   : isSaving
                     ? 'Saving…'
-                    : 'Save Changes'}
+                    : 'Save Progress'}
               </Button>
             </>
           ) : (

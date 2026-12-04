@@ -35,7 +35,8 @@ export function isStaffRole(role: string | null | undefined): boolean {
     isAdminRole(role) ||
     isDoulaRole(role) ||
     isBillingRole(role) ||
-    role === 'hr'
+    role === 'hr' ||
+    role === 'medicaid_coordinator'
   );
 }
 
@@ -44,7 +45,12 @@ export function canAccessFullCrm(
   isClientPortalUser: boolean
 ): boolean {
   if (isClientPortalUser || isClientRole(role)) return false;
-  if (isBillingOnlyRole(role) || role === 'hr') return false;
+  if (
+    isBillingOnlyRole(role) ||
+    role === 'hr' ||
+    role === 'medicaid_coordinator'
+  )
+    return false;
   return true;
 }
 

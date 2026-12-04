@@ -66,6 +66,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
     isDoula,
     isClient,
     isBillingOnly,
+    isMedicaidCoordinator: user?.role === 'medicaid_coordinator',
     showIntakeForm: (isAdmin || user?.platformSupport === true) && !isClient,
   });
 

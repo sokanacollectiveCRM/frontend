@@ -1,3 +1,7 @@
+import {
+  fetchDoulaCredentialing,
+  type DoulaCredentialing,
+} from '@/features/medicaid-credentialing/api';
 import { BackgroundCheckStatus } from '@/common/components/BackgroundCheckStatus';
 import type { BackgroundCheck } from '@/api/doulas/doulaService';
 import { useState, useEffect } from 'react';
@@ -29,6 +33,7 @@ import {
 import {
   getDoulaDocuments,
   uploadDocument,
+  updateDoulaProfile,
   deleteDoulaDocument,
   updateDoulaDocumentMetadata,
   DOULA_DOCUMENT_META,
@@ -76,6 +81,7 @@ function toFileState(doc: DoulaDocument): DocFileState {
     status: doc.status ?? 'uploaded',
     rejectionReason: doc.rejectionReason ?? undefined,
     fileUrl: doc.fileUrl,
+    expirationDate: doc.expirationDate,
   };
 }
 
@@ -118,6 +124,11 @@ export default function DocumentsTab({
     file: null,
     documentType: DEFAULT_DOCUMENT_TYPE,
   });
+  const [expirationDate, setExpirationDate] = useState('');
+  const [credentialing, setCredentialing] = useState<DoulaCredentialing | null>(
+    null
+  );
+  const [credentialError, setCredentialError] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
@@ -129,6 +140,11 @@ export default function DocumentsTab({
     setIsLoading(true);
     try {
       const data = await getDoulaDocuments();
+      void fetchDoulaCredentialing()
+        .then(setCredentialing)
+        .catch(() =>
+          setCredentialError('Could not load Medicaid credentialing.')
+        );
       setBackgroundCheck(data.backgroundCheck);
       const comp = data.completeness;
       setCompleteness(comp ?? null);
@@ -175,10 +191,28 @@ export default function DocumentsTab({
   const openUploadFor = (type: PortalDocumentType) => {
     setUploadError('');
     setUploadForm({ file: null, documentType: type });
+    setExpirationDate('');
     setUploadingForType(type);
     setUploadDialogOpen(true);
   };
 
+  const requiresExpiration = [
+    'liability_insurance_certificate',
+    'siu_med_certificate',
+  ].includes(uploadForm.documentType);
+  const showExpiration =
+    requiresExpiration || uploadForm.documentType === 'impact_approval_letter';
+  const saveRosterGender = async (value: string) => {
+    try {
+      await updateDoulaProfile({ medicaid_gender: value }, { autosave: true });
+      setCredentialing(await fetchDoulaCredentialing());
+      setCredentialError('');
+    } catch (error) {
+      setCredentialError(
+        error instanceof Error ? error.message : 'Could not save roster gender.'
+      );
+    }
+  };
   const handleUpload = async () => {
     if (!uploadForm.file) {
       toast.error('Please select a file');
@@ -190,7 +224,9 @@ export default function DocumentsTab({
     try {
       await uploadDocument(
         uploadForm.file,
-        uploadForm.documentType as DocumentType
+        uploadForm.documentType as DocumentType,
+        undefined,
+        expirationDate || undefined
       );
       window.dispatchEvent(new Event('doula-documents-changed'));
       toast.success('Document uploaded successfully');
@@ -333,12 +369,49 @@ export default function DocumentsTab({
       </p>
 
       <BackgroundCheckStatus value={backgroundCheck} />
+      <p className='text-sm text-muted-foreground'>
+        HR manages clearance. Upload a background check file below if you have
+        one for HR.
+      </p>
+      <section className='space-y-2 rounded-lg border p-4'>
+        <h3 className='font-semibold'>Medicaid Credentialing</h3>
+        <p className='text-sm'>
+          Optional unless you will serve Medicaid clients.
+        </p>
+        {credentialing && (
+          <>
+            <Badge variant='outline' title={credentialing.reasons.join(', ')}>
+              {credentialing.medicaid_ready
+                ? 'Medicaid ready'
+                : 'Not Medicaid ready'}
+            </Badge>
+            <label className='block text-sm'>
+              Roster gender
+              <select
+                className='ml-2 rounded border p-1'
+                value={credentialing.medicaid_gender ?? ''}
+                onChange={(event) => void saveRosterGender(event.target.value)}
+              >
+                <option value=''>Select an option</option>
+                {credentialing.gender_options.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
+        {credentialError && (
+          <p role='status' className='text-sm'>
+            {credentialError}
+          </p>
+        )}
+      </section>
       {completeness && (
         <Card
           className={
             canBeActive
               ? 'border-green-200 bg-green-50/50'
-              : 'border-amber-200 bg-amber-50/50'
+              : 'border-blue-200 bg-blue-50/50'
           }
         >
           <CardContent className='pt-6'>
@@ -421,13 +494,20 @@ export default function DocumentsTab({
                                 : 'text-xs bg-white text-gray-700 border border-gray-200'
                             }
                           >
-                            {meta.required ? 'Required' : 'Optional'}
+                            {meta.required && slotStatus === 'missing'
+                              ? 'Required'
+                              : meta.required
+                                ? null
+                                : 'Optional'}
                           </Badge>
                           {!meta.multiple && (
                             <Badge
                               className={`text-xs ${getStatusBadgeVariant(slotStatus)}`}
                             >
-                              {DOCUMENT_STATUS_LABELS[slotStatus] ?? slotStatus}
+                              {slotStatus === 'uploaded'
+                                ? 'Uploaded, pending review'
+                                : (DOCUMENT_STATUS_LABELS[slotStatus] ??
+                                  slotStatus)}
                             </Badge>
                           )}
                         </div>
@@ -589,6 +669,17 @@ export default function DocumentsTab({
               )}
             </div>
           </div>
+          {showExpiration && (
+            <label>
+              Expiration date
+              <Input
+                type='date'
+                value={expirationDate}
+                onChange={(event) => setExpirationDate(event.target.value)}
+                required={requiresExpiration}
+              />
+            </label>
+          )}
           <DialogFooter>
             <Button
               type='button'
@@ -600,7 +691,11 @@ export default function DocumentsTab({
             <Button
               type='button'
               onClick={handleUpload}
-              disabled={isUploading || !uploadForm.file}
+              disabled={
+                isUploading ||
+                !uploadForm.file ||
+                (requiresExpiration && !expirationDate)
+              }
             >
               {isUploading ? 'Uploading...' : 'Upload'}
             </Button>

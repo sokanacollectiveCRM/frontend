@@ -121,7 +121,7 @@ describe('Ticket 4 — getAdminDoulaDocuments calls correct URL', () => {
       ok: true,
       json: async () => ({
         documents: [],
-        completeness: { total_required: 5, total_complete: 0 },
+        completeness: { total_required: 1, total_complete: 0 },
       }),
     } as Response);
 
@@ -161,13 +161,13 @@ describe('Ticket 4 — getAdminDoulaDocuments calls correct URL', () => {
       ok: true,
       json: async () => ({
         documents: mockDocs,
-        completeness: { total_required: 5, total_complete: 1 },
+        completeness: { total_required: 1, total_complete: 1 },
       }),
     } as Response);
 
     const result = await getAdminDoulaDocuments('doula-1');
     expect(result.documents).toHaveLength(1);
-    expect(result.completeness?.total_required).toBe(5);
+    expect(result.completeness?.total_required).toBe(1);
     expect(result.completeness?.total_complete).toBe(1);
   });
 
@@ -196,7 +196,7 @@ describe('Ticket 4 — getAdminDoulaDocuments calls correct URL', () => {
       ok: true,
       json: async () => ({
         documents: [],
-        completeness: { total_required: 5, total_complete: 0 },
+        completeness: { total_required: 1, total_complete: 0 },
       }),
     } as Response);
 

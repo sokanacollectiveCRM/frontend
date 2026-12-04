@@ -69,6 +69,7 @@ interface TeamMember {
   lastname: string;
   role: string;
   email: string;
+  npi?: string | null;
   bio: string;
   address: string;
   profile_picture?: string | null;
@@ -1115,6 +1116,9 @@ export default function Teams() {
                         </span>
                       </div>
                     </div>
+                    {member.role === 'doula' && member.npi && (
+                      <p className='mt-2 text-sm'>NPI {member.npi}</p>
+                    )}
                     {member.bio && (
                       <div className='pt-2 border-t border-gray-100'>
                         <p className='text-xs text-gray-500 line-clamp-2'>

@@ -18,6 +18,8 @@ vi.mock('@/api/doulas/doulaService', async (importOriginal) => ({
     bio: 'Bio',
     phone_number: '3125550199',
     profile_review_status: 'approved',
+    date_of_birth: '1990-01-01',
+    first_session_completed_at: '2026-11-30T12:00:00Z',
   }),
   getDoulaDocuments: vi.fn(),
 }));

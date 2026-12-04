@@ -21,6 +21,7 @@ describe('getVisibleSidebarSections', () => {
     expect(flattenTitles(sections)).toEqual([
       'Payment Schedules',
       'Signed Contracts',
+      'Medicaid Credentialing',
     ]);
   });
 

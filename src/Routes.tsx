@@ -20,6 +20,7 @@ import {
   BillingPortalRoute,
   ClientPortalRoute,
   NonBillingOnlyRoute,
+  MedicaidCredentialingRoute,
   PrivateRoute,
   PublicOnlyRoute,
   StaffCrmRoute,
@@ -40,6 +41,7 @@ import PaymentsRoute from './features/payments/PaymentsRoute';
 import ProfileRoutes from './features/profiles/ProfileRoutes';
 import TeamRoutes from './features/teams/teamRoutes';
 import DoulaDashboardRoutes from './features/doula-dashboard/DoulaDashboardRoutes';
+import CredentialingPage from './features/medicaid-credentialing/CredentialingPage';
 import ContractSignedPage from './pages/ContractSignedPage';
 import BillingPortalRoutes from './features/billing-portal/BillingPortalRoutes';
 import {
@@ -86,6 +88,12 @@ const AppRoutes = () => (
       <Route element={<DashboardLayout />}>
         <Route element={<PrivateRoute />}>
           <Route element={<EmailVerifiedRoute />}>
+            <Route element={<MedicaidCredentialingRoute />}>
+              <Route
+                path='/medicaid-credentialing'
+                element={<CredentialingPage />}
+              />
+            </Route>
             <Route path='/hr/*' element={<HrWorkspace />} />
             <Route
               path='/settings/intake-form'

@@ -46,6 +46,8 @@ describe.each(PORTAL_DOULA_DOCUMENT_TYPES)(
             ],
           },
         });
+        const date = screen.queryByLabelText('Expiration date');
+        if (date) fireEvent.change(date, { target: { value: '2030-01-01' } });
         fireEvent.click(
           within(screen.getByRole('dialog')).getByRole('button', {
             name: 'Upload',
@@ -55,7 +57,11 @@ describe.each(PORTAL_DOULA_DOCUMENT_TYPES)(
           DOCUMENT_TYPE_ERROR
         );
         expect(input).toHaveAttribute('aria-invalid', 'true');
-        expect(fetchWithAuth).not.toHaveBeenCalled();
+        expect(
+          vi
+            .mocked(fetchWithAuth)
+            .mock.calls.some(([, init]) => init?.method === 'POST')
+        ).toBe(false);
       }
     );
     it('also displays a backend validation rejection inline', async () => {
@@ -74,6 +80,8 @@ describe.each(PORTAL_DOULA_DOCUMENT_TYPES)(
       fireEvent.change(document.getElementById('file')!, {
         target: { files: [fictionalFile('pdf')] },
       });
+      const date = screen.queryByLabelText('Expiration date');
+      if (date) fireEvent.change(date, { target: { value: '2030-01-01' } });
       fireEvent.click(
         within(screen.getByRole('dialog')).getByRole('button', {
           name: 'Upload',

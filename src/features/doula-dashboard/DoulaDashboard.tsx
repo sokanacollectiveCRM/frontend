@@ -23,6 +23,7 @@ const REQUIRED_PROFILE_FIELDS = [
   'state',
   'zip_code',
   'bio',
+  'date_of_birth',
 ] as const;
 
 const FIELD_LABELS: Record<(typeof REQUIRED_PROFILE_FIELDS)[number], string> = {
@@ -33,6 +34,7 @@ const FIELD_LABELS: Record<(typeof REQUIRED_PROFILE_FIELDS)[number], string> = {
   state: 'State',
   zip_code: 'Zip Code',
   bio: 'Bio',
+  date_of_birth: 'Birthday',
 };
 
 export default function DoulaDashboard() {
@@ -43,6 +45,7 @@ export default function DoulaDashboard() {
   const [requiredDocumentsApproved, setRequiredDocumentsApproved] =
     useState(false);
   const [isProfileComplete, setIsProfileComplete] = useState(true);
+  const [firstSession, setFirstSession] = useState(false);
   const [profileApproved, setProfileApproved] = useState(false);
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [profileChecked, setProfileChecked] = useState(false);
@@ -102,6 +105,12 @@ export default function DoulaDashboard() {
       setMissingFields(incompleteFields);
       setIsProfileComplete(incompleteFields.length === 0);
       setProfileApproved(profile?.profile_review_status === 'approved');
+      setFirstSession(
+        !profile.first_session_completed_at &&
+          !['submitted', 'approved', 'changes_requested'].includes(
+            profile.profile_review_status || ''
+          )
+      );
     } catch {
       // Keep dashboard usable when profile check fails.
       setMissingFields([]);
@@ -194,8 +203,8 @@ export default function DoulaDashboard() {
           </div>
           {profileChecked && documentsChecked && !documentsError && (
             <p className='mt-2 text-sm text-muted-foreground'>
-              {completedRequiredItems} of {totalRequiredItems} required
-              profile, upload, and review items complete.
+              {completedRequiredItems} of {totalRequiredItems} required profile,
+              upload, and review items complete.
             </p>
           )}
           {completionPercent === 100 && (
@@ -205,9 +214,20 @@ export default function DoulaDashboard() {
             </p>
           )}
         </section>
-        {(missingDocuments.length > 0 ||
-          backgroundPending ||
-          documentsError) && (
+        {profileChecked && firstSession && (
+          <section className='mb-6 rounded-2xl border border-teal-200 bg-teal-50 p-4 text-teal-950'>
+            {/* TODO (Jerry, ONB-01): Confirm the product name for the welcome. */}
+            <h2 className='font-semibold'>Welcome to your Doula Dashboard!</h2>
+            <p className='mt-2 text-sm'>
+              Let's get your profile set up. Work through each of the seven
+              sections below to enter your information and upload required
+              documents. Click Next to move through each section. You don't have
+              to finish everything at once! You can click Save Progress at the
+              bottom right, and return anytime to pick up where you left off.
+            </p>
+          </section>
+        )}
+        {!firstSession && (missingDocuments.length > 0 || documentsError) && (
           <div
             role='status'
             className='mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4'
@@ -222,8 +242,7 @@ export default function DoulaDashboard() {
             )}
             {backgroundPending && (
               <p className='text-sm text-amber-800'>
-                Background check is awaiting HR/payroll clearance. You do not
-                need to upload a background-check file.
+                HR manages background check clearance.
               </p>
             )}
             {documentsError && (
@@ -243,7 +262,7 @@ export default function DoulaDashboard() {
             </Button>
           </div>
         )}
-        {!isProfileComplete && (
+        {!firstSession && !isProfileComplete && (
           <div className='mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4'>
             <div className='flex flex-col gap-3 md:flex-row md:items-center md:justify-between'>
               <div className='flex items-start gap-3'>

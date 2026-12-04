@@ -50,11 +50,11 @@ export default function CertificationsFields({
       className='mt-5 space-y-4 rounded-lg border p-4'
     >
       <h3 id='certifications-heading' className='font-semibold'>
-        Certifications &amp; training
+        Certifications &amp; trainings
       </h3>
       <p className='text-sm text-muted-foreground'>
-        List your certifications here, then upload your Doula training
-        certificate below.
+        List your relevant certifications here, then upload the corresponding
+        certificates below.
       </p>
       {value.map((certification, index) => (
         <div

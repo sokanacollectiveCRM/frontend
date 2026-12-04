@@ -26,6 +26,7 @@ export default function App() {
         position='bottom-right'
         expand
         visibleToasts={5}
+        duration={8000}
         closeButton
       />
       <ToastContainer />

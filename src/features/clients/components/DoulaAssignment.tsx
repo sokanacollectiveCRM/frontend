@@ -1,3 +1,4 @@
+import { fetchMatchingCredentials } from '@/features/medicaid-credentialing/api';
 import {
   ASSIGNMENT_ROLE_OPTIONS,
   assignDoula,
@@ -53,6 +54,7 @@ interface DoulaAssignmentProps {
 }
 
 export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
+  const [ineligible, setIneligible] = useState<Record<string, string[]>>({});
   const [availableDoulas, setAvailableDoulas] = useState<Doula[]>([]);
   const [assignedDoulas, setAssignedDoulas] = useState<AssignedDoula[]>([]);
   const [selectedDoulaId, setSelectedDoulaId] = useState<string>('');
@@ -70,20 +72,31 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
     if (clientId) {
       loadData();
     }
-  }, [clientId]);
+  }, [clientId, canAssign]);
 
   const loadData = async () => {
     setLoading((prev) => ({ ...prev, list: true }));
     setError(null);
 
     try {
-      const [doulas, assigned] = await Promise.all([
+      const [doulas, assigned, credentialing] = await Promise.all([
         fetchAvailableDoulas(),
         fetchAssignedDoulas(clientId),
+        canAssign ? fetchMatchingCredentials(clientId) : null,
       ]);
 
-
-      setAvailableDoulas(doulas);
+      const candidates = Object.fromEntries(
+        (credentialing?.candidates ?? []).map((entry) => [
+          entry.id,
+          entry.reasons,
+        ])
+      );
+      setIneligible(candidates);
+      setAvailableDoulas(
+        credentialing?.medicaid
+          ? doulas.filter((doula) => doula.id in candidates)
+          : doulas
+      );
       setAssignedDoulas(assigned);
     } catch (err) {
       logFailure('clients', 'error_loading_doula_data');
@@ -96,7 +109,7 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
   };
 
   const handleAssign = async () => {
-    if (!selectedDoulaId) return;
+    if (!selectedDoulaId || ineligible[selectedDoulaId]?.length) return;
 
     // Check if doula is already assigned
     const isAlreadyAssigned = assignedDoulas.some(
@@ -262,6 +275,7 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
                           <CommandItem
                             key={doula.id}
                             value={`${doula.firstname} ${doula.lastname} ${doula.email}`}
+                            disabled={Boolean(ineligible[doula.id]?.length)}
                             onSelect={() => {
                               setSelectedDoulaId(
                                 doula.id === selectedDoulaId ? '' : doula.id
@@ -296,6 +310,11 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
                                   <span className='truncate'>
                                     {doula.email}
                                   </span>
+                                  {ineligible[doula.id]?.map((reason) => (
+                                    <Badge key={reason} variant='outline'>
+                                      {reason}
+                                    </Badge>
+                                  ))}
                                   <Badge
                                     variant={
                                       getDoulaSchedulingInfo(doula)

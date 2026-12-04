@@ -21,7 +21,7 @@ const appEnv: AppEnv =
     ? rawAppEnv
     : 'development';
 
-const LOCAL_API_URL = 'http://localhost:5050';
+const LOCAL_API_URL = 'http://localhost:8080';
 
 /**
  * Gradual cutover flag: when VITE_USE_CLOUD_RUN=true, use VITE_CLOUD_RUN_API_URL.

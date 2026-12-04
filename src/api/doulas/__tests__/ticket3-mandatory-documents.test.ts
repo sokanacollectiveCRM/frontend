@@ -58,8 +58,8 @@ describe('Ticket 3 — REQUIRED_DOULA_DOCUMENT_TYPES', () => {
     expect(OPTIONAL_DOULA_DOCUMENT_TYPES).toContain('miscellaneous');
   });
 
-  it('retires only the background check upload', () => {
-    expect(RETIRED_DOULA_DOCUMENT_TYPES).toEqual(['background_check']);
+  it('accepts the optional background check upload', () => {
+    expect(RETIRED_DOULA_DOCUMENT_TYPES).not.toContain('background_check');
   });
 });
 
@@ -82,7 +82,7 @@ describe('Ticket 3 — DOCUMENT_TYPE_LABELS', () => {
       false
     );
     expect(DOULA_DOCUMENT_META.liability_insurance_certificate.helperText).toBe(
-      'Required for Medicaid clients'
+      'Collected for Medicaid rosters. Matching rules are pending.'
     );
   });
 
@@ -284,15 +284,6 @@ describe('Ticket 3 — uploadDocument validation', () => {
     await uploadDocument(pdfFile, 'miscellaneous', 'Please review');
 
     expect(capturedFormData!.get('notes')).toBe('Please review');
-  });
-
-  it('rejects retired document types before calling the API', async () => {
-    const pdfFile = new File(['%PDF-1.4 fictional fixture'], 'w9.pdf', {
-      type: 'application/pdf',
-    });
-    await expect(uploadDocument(pdfFile, 'background_check')).rejects.toThrow(
-      /no longer accepted/i
-    );
   });
 });
 

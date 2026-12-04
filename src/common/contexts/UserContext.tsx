@@ -64,19 +64,18 @@ export function UserProvider({
 
   const logout = async (): Promise<void> => {
     try {
-      try {
-        await signOut(getFirebaseAuth());
-      } catch {
-        // ignore Firebase sign-out failures; clear the API cookie anyway
-      }
-      const response = await fetch(buildUrl('/auth/logout'), {
+      const response = await fetchWithAuth(buildUrl('/auth/logout'), {
         method: 'POST',
-        credentials: 'include',
       });
       if (!response.ok) throw new Error('Logout failed');
     } catch {
       logFailure('auth', 'logout_error');
     } finally {
+      try {
+        await signOut(getFirebaseAuth());
+      } catch {
+        // Local session state still clears if Firebase sign-out fails.
+      }
       clearSessionAccessToken();
       setSelectedOrganization(null);
       setOrganizations([]);

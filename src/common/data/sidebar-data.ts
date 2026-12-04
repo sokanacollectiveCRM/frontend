@@ -130,6 +130,12 @@ export const sidebarSections = [
         doulaOnly: true,
       },
       {
+        title: 'Availability',
+        url: '/doula-dashboard/availability',
+        icon: Clock3,
+        doulaOnly: true,
+      },
+      {
         title: 'Hours',
         url: '/doula-dashboard/hours',
         icon: Clock3,
@@ -171,6 +177,7 @@ export function getVisibleSidebarSections({
   isDoula,
   isClient,
   isBillingOnly,
+  isMedicaidCoordinator = false,
   showIntakeForm = false,
   isHr = false,
 }: {
@@ -178,6 +185,7 @@ export function getVisibleSidebarSections({
   isDoula: boolean;
   isClient: boolean;
   isBillingOnly: boolean;
+  isMedicaidCoordinator?: boolean;
   showIntakeForm?: boolean;
   isHr?: boolean;
 }): SidebarSection[] {
@@ -188,7 +196,18 @@ export function getVisibleSidebarSections({
         items: [{ title: 'Doula directory', url: '/hr', icon: LucideUsers }],
       },
     ];
-  return sidebarSections
+  const credentialing = {
+    title: 'Medicaid Credentialing',
+    url: '/medicaid-credentialing',
+    icon: FileText,
+  };
+  if (isMedicaidCoordinator)
+    return [{ label: 'Medicaid', items: [credentialing] }];
+  return (
+    isAdmin
+      ? [...sidebarSections, { label: 'Medicaid', items: [credentialing] }]
+      : sidebarSections
+  )
     .map((section) => {
       const filteredItems = section.items.filter((item: SidebarItem) => {
         if (item.billingAccess === true) {
@@ -227,7 +246,10 @@ export function getVisibleSidebarSections({
 
       return {
         ...section,
-        items: filteredItems,
+        items:
+          isBillingOnly && section.label === 'Billing'
+            ? [...filteredItems, credentialing]
+            : filteredItems,
       };
     })
     .filter((section) => section.items.length > 0)

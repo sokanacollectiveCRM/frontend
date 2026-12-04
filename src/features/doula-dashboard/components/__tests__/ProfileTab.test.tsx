@@ -77,6 +77,7 @@ const initial = {
   certifications: [],
   account_status: 'approved',
   profile_review_status: 'approved',
+  date_of_birth: '1990-01-01',
   availability_status: 'available',
 };
 let profile: any;
@@ -237,7 +238,7 @@ describe('doula profile layout', () => {
       await screen.findByText('Profile complete — submitting for review')
     ).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Save changes at top' })
+      screen.getByRole('button', { name: 'Save progress at top' })
     ).toHaveTextContent('Submitting for review…');
     await act(async () => {
       resolveSubmission({
@@ -245,7 +246,7 @@ describe('doula profile layout', () => {
       });
     });
     expect(
-      await screen.findByText('Waiting for admin review')
+      await screen.findByText('Profile Status: Pending Review')
     ).toBeInTheDocument();
   });
 
@@ -318,7 +319,7 @@ describe('doula profile layout', () => {
       bio.compareDocumentPosition(scheduling) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(screen.getByLabelText('Pronouns')).not.toBeRequired();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -371,7 +372,7 @@ describe('doula profile layout', () => {
     expect(
       screen.getAllByLabelText('Certification name')[1]
     ).not.toBeRequired();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -400,7 +401,7 @@ describe('doula profile layout', () => {
       target: { value: '   ' },
     });
     expect(screen.getByLabelText('Certification name')).not.toBeRequired();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenCalledWith(
         expect.objectContaining({ certifications: [] })
@@ -422,7 +423,7 @@ describe('doula profile layout', () => {
     const saved = () =>
       within(screen.getByRole('region', { name: 'Saved certifications' }));
     expect(saved().queryByText('Birth doula')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(saved().getByText('Birth doula')).toBeInTheDocument()
     );
@@ -469,7 +470,7 @@ describe('doula profile layout', () => {
     fireEvent.change(screen.getByLabelText('Certification name'), {
       target: { value: 'Postpartum doula' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(screen.getByText('Postpartum doula')).toBeInTheDocument()
     );
@@ -490,7 +491,7 @@ describe('doula profile layout', () => {
     fireEvent.click(screen.getByLabelText('No expiration'));
     expect(screen.getByLabelText('Expiration date')).toBeDisabled();
     expect(screen.getByLabelText('Expiration date')).toHaveValue('');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -533,7 +534,7 @@ describe('doula profile layout', () => {
     fireEvent.change(screen.getByLabelText('Expiration date'), {
       target: { value: '2028-03-31' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -596,7 +597,7 @@ describe('doula profile layout', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Cancel certification 2' })
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -622,7 +623,7 @@ describe('doula profile layout', () => {
     fireEvent.change(screen.getByLabelText('Expiration date'), {
       target: { value: '2028-03-31' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -646,7 +647,7 @@ describe('doula profile layout', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Remove certification 1' })
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenLastCalledWith(
         expect.objectContaining({ certifications: [] })
@@ -664,7 +665,7 @@ describe('doula profile layout', () => {
       expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1)
     );
     expect(
-      await screen.findByText('Waiting for admin review')
+      await screen.findByText('Profile Status: Pending Review')
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', {
@@ -713,7 +714,7 @@ it('refreshes document readiness without navigating away or losing edits', async
   await waitFor(() =>
     expect(screen.getByText('Ready for admin review')).toBeInTheDocument()
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
   await waitFor(() => expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1));
 });
 
@@ -727,7 +728,7 @@ it('shows save progress and ignores duplicate form submissions', async () => {
       })
   );
   await open('Review');
-  const save = screen.getByRole('button', { name: 'Save Changes' });
+  const save = screen.getByRole('button', { name: 'Save Progress' });
   fireEvent.click(save);
   expect(save).toBeDisabled();
   fireEvent.submit(document.querySelector('form')!);
@@ -749,7 +750,7 @@ describe('P-15 required private phone', () => {
       fireEvent.change(phone, { target: { value } });
       expect(phone).toHaveValue(expected);
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenCalledWith(
         expect.objectContaining({ phone_number: '5555550100' })
@@ -948,13 +949,13 @@ it('opens Documents inside the profile without losing an unsaved bio', async () 
   );
 });
 
-it('the top Save Changes uses the same validation and returns to read-only slider after saving', async () => {
+it('the top Save Progress uses the same validation and returns to read-only slider after saving', async () => {
   await open();
   fireEvent.change(screen.getByLabelText('Phone number'), {
     target: { value: '5555550101' },
   });
   fireEvent.click(
-    screen.getByRole('button', { name: 'Save changes at top', exact: true })
+    screen.getByRole('button', { name: 'Save progress at top', exact: true })
   );
   await waitFor(() =>
     expect(api.updateDoulaProfile).toHaveBeenCalledWith(
@@ -980,7 +981,7 @@ describe('P-19 optional address unit', () => {
       street.compareDocumentPosition(unit) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     fireEvent.change(unit, { target: { value: 'Apt 4B' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() => expect(api.updateDoulaProfile).toHaveBeenCalled());
     const payload = vi.mocked(api.updateDoulaProfile).mock.calls[0][0];
     expect(payload.unit_number).toBe('Apt 4B');
@@ -1003,7 +1004,7 @@ describe('P-19 optional address unit', () => {
   it('allows an empty unit and displays an older address without an empty segment', async () => {
     await open('Address');
     expect(screen.getByLabelText('Unit / Apt #')).toHaveValue('');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
     await waitFor(() =>
       expect(api.updateDoulaProfile).toHaveBeenCalledWith(
         expect.objectContaining({ unit_number: '' })

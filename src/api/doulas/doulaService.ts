@@ -49,6 +49,10 @@ export async function submitDoulaProfile(): Promise<{
 }
 
 export interface DoulaProfile {
+  date_of_birth?: string | null;
+  npi?: string | null;
+  business_name?: string | null;
+  first_session_completed_at?: string | null;
   phone_number?: string | null;
   certifications?: Certification[];
   profile_submitted_at?: string | null;
@@ -115,6 +119,10 @@ export async function getDoulaProfile(): Promise<DoulaProfile> {
 }
 
 export interface UpdateProfileData {
+  date_of_birth?: string;
+  npi?: string;
+  business_name?: string;
+  medicaid_gender?: string;
   phone_number?: string;
   certifications?: Certification[];
   firstname?: string;
@@ -392,7 +400,7 @@ export async function deleteDoulaAvailability(
 export type RequiredDocumentType =
   (typeof REQUIRED_DOULA_DOCUMENT_TYPES)[number];
 
-export const RETIRED_DOULA_DOCUMENT_TYPES = ['background_check'] as const;
+export const RETIRED_DOULA_DOCUMENT_TYPES = [] as const;
 
 export type PortalDocumentType = (typeof PORTAL_DOULA_DOCUMENT_TYPES)[number];
 
@@ -413,6 +421,8 @@ const DOCUMENT_META: Record<
   DocumentType,
   Omit<DoulaDocumentMeta, 'required'>
 > = {
+  siu_med_certificate: { label: 'SIU Med certificate' },
+  impact_approval_letter: { label: 'IMPACT approval letter' },
   cpr: { label: 'CPR' },
   hipaa: { label: 'HIPAA' },
   training_certificate: {
@@ -420,7 +430,7 @@ const DOCUMENT_META: Record<
   },
   liability_insurance_certificate: {
     label: 'Liability insurance',
-    helperText: 'Required for Medicaid clients',
+    helperText: 'Collected for Medicaid rosters. Matching rules are pending.',
   },
   illinois_medicaid_certification: {
     label: 'Illinois Medicaid certification',
@@ -490,6 +500,7 @@ export interface DoulaDocument {
   fileSize: number;
   mimeType?: string;
   uploadedAt: string;
+  expirationDate?: string | null;
   status: 'missing' | 'uploaded' | 'approved' | 'rejected' | 'pending';
   notes?: string | null;
   rejectionReason?: string | null;
@@ -655,19 +666,16 @@ export interface UpdateDoulaDocumentMetadataData {
 export async function uploadDocument(
   file: File,
   documentType: DocumentType,
-  notes?: string
+  notes?: string,
+  expirationDate?: string
 ): Promise<UploadDocumentResponse> {
   await validateDocumentFile(file);
-  if (isRetiredDoulaDocumentType(documentType)) {
-    throw new Error(
-      `${DOULA_DOCUMENT_META[documentType].label} uploads are no longer accepted.`
-    );
-  }
 
   const formData = new FormData();
   // Backend expects: 'file' for the file, 'document_type' (snake_case) for the type
   formData.append('file', file);
   formData.append('document_type', documentType);
+  if (expirationDate) formData.append('expires_at', expirationDate);
   if (notes && notes.trim()) {
     formData.append('notes', notes);
   }
@@ -721,6 +729,7 @@ export async function getDoulaDocuments(): Promise<DocumentsResponse> {
       fileSize: d.fileSize ?? d.file_size ?? 0,
       mimeType: d.mimeType ?? d.mime_type,
       uploadedAt: d.uploadedAt ?? d.uploaded_at ?? d.created_at,
+      expirationDate: (d.expiresAt ?? d.expires_at)?.slice(0, 10) ?? null,
       status: d.status === 'pending' ? 'uploaded' : (d.status ?? 'missing'),
       notes: d.notes ?? null,
       rejectionReason: d.rejectionReason ?? d.rejection_reason ?? null,

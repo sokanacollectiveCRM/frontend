@@ -10,6 +10,7 @@ import DoulaDashboard from './DoulaDashboard';
 import ProfileTab from './components/ProfileTab';
 import ClientsTab from './components/ClientsTab';
 import HoursTab from './components/HoursTab';
+import AvailabilityTab from './components/AvailabilityTab';
 import ActivitiesTab from './components/ActivitiesTab';
 import type { DoulaDashboardOutletContext } from './doulaDashboardTypes';
 
@@ -64,6 +65,7 @@ const DoulaDashboardRoutes = () => (
     <Route index element={<Navigate to='profile' replace />} />
     <Route path='profile' element={<DoulaProfilePage />} />
     <Route path='documents' element={<DoulaDocumentsPage />} />
+    <Route path='availability' element={<AvailabilityTab />} />
     <Route path='clients' element={<DoulaClientsPage />} />
     <Route path='hours' element={<DoulaHoursPage />} />
     <Route path='activities' element={<DoulaActivitiesPage />} />

@@ -139,6 +139,15 @@ export const assignDoula = async (
 
   if (!response.ok) {
     const text = await response.text().catch(() => '');
+    if (response.status === 422) {
+      let reasons: unknown;
+      try {
+        reasons = JSON.parse(text).reasons;
+      } catch {
+        // Fall through to the established assignment error format.
+      }
+      if (Array.isArray(reasons)) throw new Error(reasons.join('. '));
+    }
     throw new Error(`Failed to assign doula: ${response.status} ${text}`);
   }
 };
