@@ -64,7 +64,9 @@ describe('DocumentsTab Oct 21 document set', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Liability insurance')).toBeInTheDocument();
     expect(
-      screen.getByText('Required for Medicaid clients')
+      screen.getByText(
+        'Collected for Medicaid rosters. Matching rules are pending.'
+      )
     ).toBeInTheDocument();
     expect(
       screen.getByText('Illinois Medicaid certification')
@@ -81,7 +83,7 @@ describe('DocumentsTab Oct 21 document set', () => {
         .every((button) => button.getAttribute('type') === 'button')
     ).toBe(true);
     expect(screen.getAllByText('Required')).toHaveLength(1);
-    expect(screen.getAllByText('Optional')).toHaveLength(5);
+    expect(screen.getAllByText('Optional')).toHaveLength(8);
     const training = screen.getByTestId('document-slot-training_certificate');
     expect(
       within(training).getByText('Doula training certificate')
@@ -114,7 +116,13 @@ describe('DocumentsTab Oct 21 document set', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText('fictional-w9.pdf')).not.toBeInTheDocument();
     expect(screen.queryByText('fictional-deposit.pdf')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Background Check/i)).not.toBeInTheDocument();
-    expect(screen.queryByText('Background check')).not.toBeInTheDocument();
+    for (const type of [
+      'background_check',
+      'siu_med_certificate',
+      'impact_approval_letter',
+    ]) {
+      const slot = screen.getByTestId('document-slot-' + type);
+      expect(within(slot).getByText('Optional')).toBeInTheDocument();
+    }
   });
 });

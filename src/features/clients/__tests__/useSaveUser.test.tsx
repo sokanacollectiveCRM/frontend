@@ -19,7 +19,7 @@ global.fetch = vi.fn();
 function expectUpdateUserFetch(userData: User) {
   expect(global.fetch).toHaveBeenCalledTimes(1);
   const [url, init] = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
-  expect(url).toBe('http://localhost:5050/users/update');
+  expect(url).toBe('http://localhost:8080/users/update');
   expect(init.method).toBe('PUT');
   expect(init.credentials).toBe('include');
   expect(init.body).toBe(JSON.stringify(userData));
