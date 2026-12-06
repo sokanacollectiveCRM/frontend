@@ -33,7 +33,6 @@ import {
 import {
   getDoulaDocuments,
   uploadDocument,
-  updateDoulaProfile,
   deleteDoulaDocument,
   updateDoulaDocumentMetadata,
   DOULA_DOCUMENT_META,
@@ -203,17 +202,6 @@ export default function DocumentsTab({
   ].includes(uploadForm.documentType);
   const showExpiration =
     requiresExpiration || uploadForm.documentType === 'impact_approval_letter';
-  const saveRosterGender = async (value: string) => {
-    try {
-      await updateDoulaProfile({ medicaid_gender: value }, { autosave: true });
-      setCredentialing(await fetchDoulaCredentialing());
-      setCredentialError('');
-    } catch (error) {
-      setCredentialError(
-        error instanceof Error ? error.message : 'Could not save roster gender.'
-      );
-    }
-  };
   const handleUpload = async () => {
     if (!uploadForm.file) {
       toast.error('Please select a file');
@@ -380,26 +368,11 @@ export default function DocumentsTab({
           Optional unless you will serve Medicaid clients.
         </p>
         {credentialing && (
-          <>
-            <Badge variant='outline' title={credentialing.reasons.join(', ')}>
-              {credentialing.medicaid_ready
-                ? 'Medicaid ready'
-                : 'Not Medicaid ready'}
-            </Badge>
-            <label className='block text-sm'>
-              Roster gender
-              <select
-                className='ml-2 rounded border p-1'
-                value={credentialing.medicaid_gender ?? ''}
-                onChange={(event) => void saveRosterGender(event.target.value)}
-              >
-                <option value=''>Select an option</option>
-                {credentialing.gender_options.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
-          </>
+          <Badge variant='outline' title={credentialing.reasons.join(', ')}>
+            {credentialing.medicaid_ready
+              ? 'Medicaid ready'
+              : 'Not Medicaid ready'}
+          </Badge>
         )}
         {credentialError && (
           <p role='status' className='text-sm'>
