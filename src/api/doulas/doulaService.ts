@@ -622,7 +622,7 @@ export function partitionDoulaDocuments(data: {
 }
 
 export interface BackgroundCheck {
-  status: 'not_cleared' | 'cleared';
+  status: 'not_cleared' | 'cleared' | 'rejected';
   setAt: string | null;
   setBy: string | null;
 }

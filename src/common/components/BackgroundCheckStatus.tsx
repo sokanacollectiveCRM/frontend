@@ -7,31 +7,37 @@ import {
 } from '@/api/doulas/doulaService';
 import { BACKGROUND_CHECK_REQUIRED } from '@/domain/documentPolicy';
 import { toast } from 'sonner';
+
+const STATUS_LABELS = {
+  not_cleared: 'Not cleared',
+  cleared: 'Completed',
+  rejected: 'Rejected',
+};
+
 export function BackgroundCheckStatus({
   value,
   doulaId,
   canManage = false,
   onChanged,
+  saveStatus = setDoulaBackgroundCheck,
 }: {
   value?: BackgroundCheck;
   doulaId?: string;
   canManage?: boolean;
   onChanged?: () => void;
+  saveStatus?: typeof setDoulaBackgroundCheck;
 }) {
   const [busy, setBusy] = useState(false);
   if (!value) return null;
-  const change = async () => {
+  const change = async (status: 'cleared' | 'rejected') => {
     if (!doulaId) return;
     setBusy(true);
     try {
-      await setDoulaBackgroundCheck(
-        doulaId,
-        value.status === 'cleared' ? 'not_cleared' : 'cleared'
-      );
+      await saveStatus(doulaId, status);
       toast.success(
-        value.status === 'cleared'
-          ? 'Background check reopened. Profile needs review.'
-          : 'Background check approved. Profile needs review.'
+        status === 'cleared'
+          ? 'Background check marked completed.'
+          : 'Background check marked rejected.'
       );
       onChanged?.();
     } catch (error) {
@@ -59,7 +65,7 @@ export function BackgroundCheckStatus({
           <Badge variant='outline'>Optional</Badge>
         )}
       </p>
-      <p>Status: {value.status === 'cleared' ? 'Cleared' : 'Not cleared'}</p>
+      <p>Status: {STATUS_LABELS[value.status]}</p>
       {value.setAt && (
         <p className='text-sm text-gray-600'>
           Set {new Date(value.setAt).toLocaleString()} by {value.setBy}
@@ -67,13 +73,23 @@ export function BackgroundCheckStatus({
       )}
       <p className='text-sm text-gray-600'>HR/payroll manages this status.</p>
       {canManage && doulaId && (
-        <Button type='button' disabled={busy} onClick={() => void change()}>
-          {busy
-            ? 'Saving...'
-            : value.status === 'cleared'
-              ? 'Reopen background check'
-              : 'Approve background check'}
-        </Button>
+        <div className='mt-2 flex flex-wrap gap-2' aria-busy={busy}>
+          <Button
+            type='button'
+            disabled={busy || value.status === 'cleared'}
+            onClick={() => void change('cleared')}
+          >
+            Mark completed
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            disabled={busy || value.status === 'rejected'}
+            onClick={() => void change('rejected')}
+          >
+            Mark rejected
+          </Button>
+        </div>
       )}
     </section>
   );

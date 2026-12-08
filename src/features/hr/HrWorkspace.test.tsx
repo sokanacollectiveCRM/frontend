@@ -60,9 +60,7 @@ it('shows only the doula workspace and saves an audited background-check action 
     .mockResolvedValueOnce({ doulas: [doula] })
     .mockResolvedValueOnce({ doula })
     .mockResolvedValueOnce(docs)
-    .mockResolvedValueOnce({ success: true })
     .mockResolvedValueOnce({
-      ...docs,
       backgroundCheck: {
         status: 'cleared',
         setAt: '2026-10-26T12:00:00Z',
@@ -80,15 +78,13 @@ it('shows only the doula workspace and saves an audited background-check action 
   expect(
     screen.getByRole('link', { name: 'Historical.pdf' })
   ).toBeInTheDocument();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Approve background check' })
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Mark completed' }));
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith('/doulas/d/background-check', {
       status: 'cleared',
     })
   );
-  expect(await screen.findByText('Status: Cleared')).toBeInTheDocument();
+  expect(await screen.findByText('Status: Completed')).toBeInTheDocument();
   expect(screen.queryByText('Clients')).not.toBeInTheDocument();
   expect(screen.queryByText('Billing')).not.toBeInTheDocument();
 });

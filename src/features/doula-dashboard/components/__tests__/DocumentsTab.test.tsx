@@ -74,8 +74,7 @@ describe('DocumentsTab Oct 21 document set', () => {
     expect(screen.getByText('Miscellaneous documents')).toBeInTheDocument();
 
     expect(screen.getByTestId('profile-documents-grid')).toHaveClass(
-      'grid',
-      'md:grid-cols-2'
+      'divide-y'
     );
     expect(
       screen
@@ -83,12 +82,9 @@ describe('DocumentsTab Oct 21 document set', () => {
         .every((button) => button.getAttribute('type') === 'button')
     ).toBe(true);
     expect(screen.getAllByText('Required')).toHaveLength(1);
-    expect(screen.getAllByText('Optional')).toHaveLength(8);
+    expect(screen.getAllByText('Optional')).toHaveLength(7);
     const training = screen.getByTestId('document-slot-training_certificate');
-    expect(
-      within(training).getByText('Doula training certificate')
-    ).toHaveClass('text-red-600');
-    expect(training).toHaveClass('border-l-amber-500');
+    expect(within(training).getByText('Required')).toBeInTheDocument();
     for (const label of [
       'Liability insurance',
       'Illinois Medicaid certification',
@@ -97,9 +93,7 @@ describe('DocumentsTab Oct 21 document set', () => {
       'HIPAA',
     ]) {
       const title = screen.getByText(label);
-      expect(title).not.toHaveClass('text-red-600');
       const slot = title.closest('[data-testid]')! as HTMLElement;
-      expect(slot).not.toHaveClass('border-l-amber-500');
       expect(
         within(slot).queryByText('Required', { exact: true })
       ).not.toBeInTheDocument();
@@ -116,11 +110,10 @@ describe('DocumentsTab Oct 21 document set', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText('fictional-w9.pdf')).not.toBeInTheDocument();
     expect(screen.queryByText('fictional-deposit.pdf')).not.toBeInTheDocument();
-    for (const type of [
-      'background_check',
-      'siu_med_certificate',
-      'impact_approval_letter',
-    ]) {
+    expect(
+      screen.queryByTestId('document-slot-background_check')
+    ).not.toBeInTheDocument();
+    for (const type of ['siu_med_certificate', 'impact_approval_letter']) {
       const slot = screen.getByTestId('document-slot-' + type);
       expect(within(slot).getByText('Optional')).toBeInTheDocument();
     }

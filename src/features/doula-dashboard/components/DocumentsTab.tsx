@@ -5,12 +5,7 @@ import {
 import { BackgroundCheckStatus } from '@/common/components/BackgroundCheckStatus';
 import type { BackgroundCheck } from '@/api/doulas/doulaService';
 import { useState, useEffect } from 'react';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/common/components/ui/card';
+import { Card, CardContent } from '@/common/components/ui/card';
 import { Button } from '@/common/components/ui/button';
 import { Input } from '@/common/components/ui/input';
 import { Label } from '@/common/components/ui/label';
@@ -46,8 +41,6 @@ import {
 } from '@/api/doulas/doulaService';
 import { toast } from 'sonner';
 import {
-  FileText,
-  Upload,
   Trash2,
   Download,
   AlertCircle,
@@ -327,12 +320,6 @@ export default function DocumentsTab({
     }
   };
 
-  const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-  };
-
   const totalComplete = completeness?.total_complete ?? 0;
   const totalRequired = completeness?.total_required ?? 1;
   const canBeActive = completeness?.can_be_active ?? false;
@@ -358,10 +345,6 @@ export default function DocumentsTab({
       </p>
 
       <BackgroundCheckStatus value={backgroundCheck} />
-      <p className='text-sm text-muted-foreground'>
-        HR manages clearance. Upload a background check file below if you have
-        one for HR.
-      </p>
       <section className='space-y-2 rounded-lg border p-4'>
         <h3 className='font-semibold'>Medicaid Credentialing</h3>
         <p className='text-sm'>
@@ -426,167 +409,140 @@ export default function DocumentsTab({
       ) : (
         <div
           data-testid='profile-documents-grid'
-          className='grid grid-cols-1 items-start gap-4 md:grid-cols-2'
+          className='divide-y overflow-hidden rounded-md border bg-card'
         >
           {items.map((item) => {
             const meta = DOULA_DOCUMENT_META[item.documentType];
             const primary = item.files[0];
             const slotStatus = primary?.status ?? 'missing';
             return (
-              <Card
+              <div
                 key={item.documentType}
                 data-testid={`document-slot-${item.documentType}`}
-                className={
-                  meta.required &&
-                  !meta.multiple &&
-                  (slotStatus === 'missing' || slotStatus === 'rejected')
-                    ? 'border-l-4 border-l-amber-500'
-                    : ''
-                }
+                className='px-3 py-2'
               >
-                <CardHeader className='pb-2'>
-                  <div className='flex flex-row items-center justify-between'>
-                    <div className='flex items-center gap-3'>
-                      <FileText className='h-5 w-5 text-blue-600' />
-                      <div>
-                        <CardTitle
-                          className={
-                            meta.required &&
-                            (slotStatus === 'missing' ||
-                              slotStatus === 'rejected')
-                              ? 'text-base text-red-600'
-                              : 'text-base'
-                          }
-                        >
-                          {meta.label}
-                        </CardTitle>
-                        <div className='mt-1 flex flex-wrap items-center gap-2'>
-                          <Badge
-                            className={
-                              meta.required
-                                ? 'text-xs bg-red-50 text-red-600 border border-red-200'
-                                : 'text-xs bg-white text-gray-700 border border-gray-200'
-                            }
-                          >
-                            {meta.required && slotStatus === 'missing'
-                              ? 'Required'
-                              : meta.required
-                                ? null
-                                : 'Optional'}
-                          </Badge>
-                          {!meta.multiple && (
-                            <Badge
-                              className={`text-xs ${getStatusBadgeVariant(slotStatus)}`}
-                            >
-                              {slotStatus === 'uploaded'
-                                ? 'Uploaded, pending review'
-                                : (DOCUMENT_STATUS_LABELS[slotStatus] ??
-                                  slotStatus)}
-                            </Badge>
-                          )}
-                        </div>
-                        {meta.helperText && (
-                          <p className='text-xs text-muted-foreground mt-1'>
-                            {meta.helperText}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <Button
-                      type='button'
-                      size='sm'
-                      variant={item.files.length === 0 ? 'default' : 'outline'}
-                      onClick={() => openUploadFor(item.documentType)}
-                    >
-                      <Upload className='h-4 w-4 mr-1' />
-                      {meta.multiple || item.files.length === 0
-                        ? 'Upload'
-                        : 'Replace'}
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className='space-y-2'>
-                  {item.files.map((file) => (
-                    <div
-                      key={file.documentId}
-                      className='space-y-1 border-t border-gray-100 pt-2'
-                    >
-                      {meta.multiple && (
-                        <Badge
-                          className={`text-xs ${getStatusBadgeVariant(file.status)}`}
-                        >
-                          {DOCUMENT_STATUS_LABELS[file.status] ?? file.status}
+                <div className='flex items-center justify-between gap-3'>
+                  <div className='min-w-0'>
+                    <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                      <h3 className='text-sm font-medium'>{meta.label}</h3>
+                      <span
+                        className={
+                          meta.required
+                            ? 'text-xs font-medium text-red-700'
+                            : 'text-xs text-muted-foreground'
+                        }
+                      >
+                        {meta.required ? 'Required' : 'Optional'}
+                      </span>
+                      {!meta.multiple && slotStatus !== 'missing' && (
+                        <Badge className={getStatusBadgeVariant(slotStatus)}>
+                          {slotStatus === 'uploaded' || slotStatus === 'pending'
+                            ? 'Pending review'
+                            : (DOCUMENT_STATUS_LABELS[slotStatus] ??
+                              slotStatus)}
                         </Badge>
                       )}
-                      {file.expirationDate && (
-                        <p className='text-xs text-muted-foreground'>
-                          Expires {file.expirationDate}
-                        </p>
-                      )}
-                      {file.fileName && (
-                        <p className='text-sm text-gray-600'>
-                          File: {file.fileName}
-                        </p>
-                      )}
-                      {file.uploadedAt && (
-                        <p className='text-xs text-gray-500'>
-                          Uploaded:{' '}
-                          {format(new Date(file.uploadedAt), 'MMM dd, yyyy')}
-                        </p>
-                      )}
-                      {file.status === 'rejected' && file.rejectionReason && (
-                        <p className='text-sm text-red-600'>
-                          Reason: {file.rejectionReason}
-                        </p>
-                      )}
-                      <div className='flex gap-2 pt-2'>
-                        {file.fileUrl && (
+                    </div>
+                    {meta.helperText && (
+                      <p className='mt-0.5 text-xs text-muted-foreground'>
+                        {meta.helperText}
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    type='button'
+                    size='sm'
+                    className='shrink-0'
+                    variant={meta.required && !primary ? 'default' : 'outline'}
+                    onClick={() => openUploadFor(item.documentType)}
+                  >
+                    {meta.multiple || !primary ? 'Upload' : 'Replace'}
+                  </Button>
+                </div>
+                {item.files.length > 0 && (
+                  <div className='mt-2 space-y-2'>
+                    {item.files.map((file) => (
+                      <div
+                        key={file.documentId}
+                        className='space-y-1 rounded-md bg-muted/40 p-2'
+                      >
+                        {meta.multiple && (
+                          <Badge
+                            className={`text-xs ${getStatusBadgeVariant(file.status)}`}
+                          >
+                            {DOCUMENT_STATUS_LABELS[file.status] ?? file.status}
+                          </Badge>
+                        )}
+                        {file.expirationDate && (
+                          <p className='text-xs text-muted-foreground'>
+                            Expires {file.expirationDate}
+                          </p>
+                        )}
+                        {file.fileName && (
+                          <p className='text-sm text-gray-600'>
+                            File: {file.fileName}
+                          </p>
+                        )}
+                        {file.uploadedAt && (
+                          <p className='text-xs text-gray-500'>
+                            Uploaded:{' '}
+                            {format(new Date(file.uploadedAt), 'MMM dd, yyyy')}
+                          </p>
+                        )}
+                        {file.status === 'rejected' && file.rejectionReason && (
+                          <p className='text-sm text-red-600'>
+                            Reason: {file.rejectionReason}
+                          </p>
+                        )}
+                        <div className='flex gap-2 pt-2'>
+                          {file.fileUrl && (
+                            <Button
+                              type='button'
+                              variant='outline'
+                              size='sm'
+                              onClick={() =>
+                                window.open(file.fileUrl ?? undefined, '_blank')
+                              }
+                            >
+                              <Download className='h-4 w-4 mr-1' />
+                              View
+                            </Button>
+                          )}
                           <Button
                             type='button'
                             variant='outline'
                             size='sm'
                             onClick={() =>
-                              window.open(file.fileUrl ?? undefined, '_blank')
+                              handleEditClick(item.documentType, file)
                             }
                           >
-                            <Download className='h-4 w-4 mr-1' />
-                            View
+                            <Pencil className='h-4 w-4 mr-1' />
+                            Edit
                           </Button>
-                        )}
-                        <Button
-                          type='button'
-                          variant='outline'
-                          size='sm'
-                          onClick={() =>
-                            handleEditClick(item.documentType, file)
-                          }
-                        >
-                          <Pencil className='h-4 w-4 mr-1' />
-                          Edit
-                        </Button>
-                        <Button
-                          type='button'
-                          variant='outline'
-                          size='sm'
-                          className='text-red-600 hover:text-red-700'
-                          onClick={() =>
-                            handleDeleteClick(item.documentType, file)
-                          }
-                        >
-                          <Trash2 className='h-4 w-4' />
-                        </Button>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            className='text-red-600 hover:text-red-700'
+                            onClick={() =>
+                              handleDeleteClick(item.documentType, file)
+                            }
+                          >
+                            <Trash2 className='h-4 w-4' />
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>
       )}
 
       <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
-        <DialogContent>
+        <DialogContent className='w-[calc(100%-2rem)] max-w-sm gap-3 rounded-lg p-4'>
           <DialogHeader>
             <DialogTitle>
               Upload{' '}
@@ -596,57 +552,27 @@ export default function DocumentsTab({
             </DialogTitle>
             <DialogDescription>PDF, PNG, or JPG — max 10MB</DialogDescription>
           </DialogHeader>
-          <div className='space-y-4 py-4'>
-            <div className='space-y-2'>
-              <Label>File</Label>
-              <label
-                htmlFor='file'
-                className='flex flex-col items-center justify-center w-full min-h-[140px] border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 hover:border-primary/40 transition-colors'
+          <div className='space-y-1.5'>
+            <Label htmlFor='file'>File</Label>
+            <Input
+              id='file'
+              type='file'
+              accept='.jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf'
+              aria-describedby={
+                uploadError ? 'document-upload-error' : undefined
+              }
+              aria-invalid={Boolean(uploadError)}
+              onChange={handleFileSelect}
+            />
+            {uploadError && (
+              <p
+                id='document-upload-error'
+                role='alert'
+                className='text-sm text-red-600'
               >
-                <input
-                  id='file'
-                  type='file'
-                  accept='.jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf'
-                  aria-describedby='document-upload-error'
-                  aria-invalid={Boolean(uploadError)}
-                  onChange={handleFileSelect}
-                  className='hidden'
-                />
-                {uploadForm.file ? (
-                  <div className='flex flex-col items-center gap-2 p-4'>
-                    <FileText className='h-10 w-10 text-primary' />
-                    <span className='text-sm font-medium text-gray-700 truncate max-w-[200px]'>
-                      {uploadForm.file.name}
-                    </span>
-                    <span className='text-xs text-gray-500'>
-                      {formatFileSize(uploadForm.file.size)}
-                    </span>
-                    <span className='text-xs text-primary'>
-                      Click to choose a different file
-                    </span>
-                  </div>
-                ) : (
-                  <div className='flex flex-col items-center gap-2 p-4'>
-                    <Upload className='h-10 w-10 text-gray-400' />
-                    <span className='text-sm font-medium text-gray-700'>
-                      Click to browse or drag and drop
-                    </span>
-                    <span className='text-xs text-gray-500'>
-                      PDF, PNG, or JPG (max 10MB)
-                    </span>
-                  </div>
-                )}
-              </label>
-              {uploadError && (
-                <p
-                  id='document-upload-error'
-                  role='alert'
-                  className='text-sm text-red-600'
-                >
-                  {uploadError}
-                </p>
-              )}
-            </div>
+                {uploadError}
+              </p>
+            )}
           </div>
           {showExpiration && (
             <label>

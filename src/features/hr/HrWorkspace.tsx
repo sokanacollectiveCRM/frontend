@@ -1,3 +1,4 @@
+import { BackgroundCheckStatus } from '@/common/components/BackgroundCheckStatus';
 import { useContext, useEffect, useState } from 'react';
 import { UserContext } from '@/common/contexts/UserContext';
 import { AccessDenied } from '@/common/components/routes/AccessDenied';
@@ -37,7 +38,6 @@ function DoulaHrProfile({ id }: { id: string }) {
   const [profile, setProfile] = useState<DoulaProfile | null>(null);
   const [docs, setDocs] = useState<Documents | null>(null);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [savingGusto, setSavingGusto] = useState(false);
   useEffect(() => {
     let active = true;
@@ -58,24 +58,14 @@ function DoulaHrProfile({ id }: { id: string }) {
       active = false;
     };
   }, [id]);
-  async function changeBackground() {
-    if (!docs?.backgroundCheck) return;
-    setBusy(true);
-    setError('');
-    try {
-      await hrRequest(`/doulas/${id}/background-check`, {
-        status:
-          docs.backgroundCheck.status === 'cleared' ? 'not_cleared' : 'cleared',
-      });
-      setDocs(await hrRequest<Documents>(`/doulas/${id}/documents`));
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : 'Unable to save background check.'
-      );
-      setDocs(null);
-    } finally {
-      setBusy(false);
-    }
+  async function changeBackground(
+    doulaId: string,
+    status: BackgroundCheck['status']
+  ) {
+    const { backgroundCheck } = await hrRequest<{
+      backgroundCheck: BackgroundCheck;
+    }>(`/doulas/${encodeURIComponent(doulaId)}/background-check`, { status });
+    setDocs((current) => current && { ...current, backgroundCheck });
   }
   async function changeGusto(complete: boolean) {
     setSavingGusto(true);
@@ -141,37 +131,12 @@ function DoulaHrProfile({ id }: { id: string }) {
           <CertificationsList certifications={profile.certifications || []} />
         </>
       )}
-      {docs?.backgroundCheck && (
-        <section
-          className='rounded border p-4 space-y-2'
-          aria-label='Background check'
-        >
-          <h3 className='font-semibold'>Background check</h3>
-          <p>
-            Status:{' '}
-            {docs.backgroundCheck.status === 'cleared'
-              ? 'Cleared'
-              : 'Not cleared'}
-          </p>
-          {docs.backgroundCheck.setAt && (
-            <p>
-              Set {new Date(docs.backgroundCheck.setAt).toLocaleString()} by{' '}
-              {docs.backgroundCheck.setBy}
-            </p>
-          )}
-          <button
-            className='rounded border px-4 py-2'
-            disabled={busy}
-            onClick={() => void changeBackground()}
-          >
-            {busy
-              ? 'Saving…'
-              : docs.backgroundCheck.status === 'cleared'
-                ? 'Reopen background check'
-                : 'Approve background check'}
-          </button>
-        </section>
-      )}
+      <BackgroundCheckStatus
+        value={docs?.backgroundCheck}
+        doulaId={id}
+        canManage
+        saveStatus={changeBackground}
+      />
       {docs && (
         <>
           <h3 className='font-semibold'>Documents</h3>

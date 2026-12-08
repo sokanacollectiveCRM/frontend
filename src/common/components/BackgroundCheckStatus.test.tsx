@@ -32,7 +32,10 @@ it('does not render absent status for other admins', () => {
   render(<BackgroundCheckStatus />);
   expect(screen.queryByRole('region')).not.toBeInTheDocument();
 });
-it('lets authorized HR/payroll mark cleared and refreshes', async () => {
+it.each([
+  ['Mark completed', 'cleared'],
+  ['Mark rejected', 'rejected'],
+])('lets authorized HR/payroll use %s and refreshes', async (label, status) => {
   const changed = vi.fn();
   render(
     <BackgroundCheckStatus
@@ -42,12 +45,10 @@ it('lets authorized HR/payroll mark cleared and refreshes', async () => {
       onChanged={changed}
     />
   );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Approve background check' })
-  );
+  fireEvent.click(screen.getByRole('button', { name: label }));
   await waitFor(() => expect(changed).toHaveBeenCalled());
   expect(setDoulaBackgroundCheck).toHaveBeenCalledWith(
     'fictional-doula',
-    'cleared'
+    status
   );
 });
