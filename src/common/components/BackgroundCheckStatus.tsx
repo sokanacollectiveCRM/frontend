@@ -22,7 +22,7 @@ export function BackgroundCheckStatus({
   doulaId,
   canManage = false,
   onChanged,
-  saveStatus = setDoulaBackgroundCheck,
+  saveStatus,
 }: {
   value?: BackgroundCheck;
   doulaId?: string;
@@ -36,7 +36,7 @@ export function BackgroundCheckStatus({
     if (!doulaId) return;
     setBusy(true);
     try {
-      await saveStatus(doulaId, status);
+      await (saveStatus ?? setDoulaBackgroundCheck)(doulaId, status);
       toast.success(
         status === 'cleared'
           ? 'Background check marked completed.'
