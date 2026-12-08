@@ -425,15 +425,17 @@ export default function DocumentsTab({
                   <div className='min-w-0'>
                     <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
                       <h3 className='text-sm font-medium'>{meta.label}</h3>
-                      <span
-                        className={
-                          meta.required
-                            ? 'text-xs font-medium text-red-700'
-                            : 'text-xs text-muted-foreground'
-                        }
-                      >
-                        {meta.required ? 'Required' : 'Optional'}
-                      </span>
+                      {meta.required ? (
+                        slotStatus === 'missing' && (
+                          <span className='text-xs font-medium text-red-700'>
+                            Required
+                          </span>
+                        )
+                      ) : (
+                        <span className='text-xs text-muted-foreground'>
+                          Optional
+                        </span>
+                      )}
                       {!meta.multiple && slotStatus !== 'missing' && (
                         <Badge className={getStatusBadgeVariant(slotStatus)}>
                           {slotStatus === 'uploaded' || slotStatus === 'pending'

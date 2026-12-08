@@ -127,4 +127,38 @@ describe('DocumentsTab Oct 21 document set', () => {
       expect(within(slot).getByText('Optional')).toBeInTheDocument();
     }
   });
+
+  it.each([
+    ['uploaded', 'Pending review'],
+    ['pending', 'Pending review'],
+    ['approved', 'Approved'],
+    ['rejected', 'Rejected'],
+  ] as const)(
+    'shows the certificate review status after it is %s',
+    async (status, label) => {
+      mockGetDoulaDocuments.mockResolvedValueOnce({
+        documents: [
+          {
+            id: 'training',
+            documentType: 'training_certificate',
+            fileName: 'training-certificate.pdf',
+            fileUrl: null,
+            fileSize: 1024,
+            uploadedAt: '2026-12-08T12:00:00Z',
+            status,
+          },
+        ],
+      });
+      render(<DocumentsTab />);
+
+      const training = within(
+        await screen.findByTestId('document-slot-training_certificate')
+      );
+      expect(training.getByText(label)).toBeInTheDocument();
+      expect(training.queryByText('Required')).not.toBeInTheDocument();
+      expect(
+        training.getByRole('button', { name: 'Replace' })
+      ).toBeInTheDocument();
+    }
+  );
 });
