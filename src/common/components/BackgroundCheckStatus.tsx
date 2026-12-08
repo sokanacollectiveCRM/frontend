@@ -9,6 +9,9 @@ import { BACKGROUND_CHECK_REQUIRED } from '@/domain/documentPolicy';
 import { toast } from 'sonner';
 
 const STATUS_LABELS = {
+  form_needed: 'Not cleared',
+  form_received: 'Not cleared',
+  sent_to_state: 'Not cleared',
   not_cleared: 'Not cleared',
   cleared: 'Completed',
   rejected: 'Rejected',

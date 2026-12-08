@@ -11,6 +11,15 @@ import { DOCUMENT_TYPE_ERROR } from '@/common/utils/documentUpload';
 import { fictionalFile } from '@/test/fixtures/makeDocumentFile';
 import { fetchWithAuth } from '@/api/http';
 import { PORTAL_DOULA_DOCUMENT_TYPES } from '@/domain/documentPolicy';
+vi.mock('@/features/medicaid-credentialing/api', () => ({
+  fetchDoulaCredentialing: vi.fn().mockResolvedValue({
+    medicaid_ready: false,
+    reasons: [],
+    gender_options: [],
+    medicaid_gender: null,
+  }),
+}));
+
 vi.mock('@/api/http', () => ({
   buildUrl: (path: string) => path,
   fetchWithAuth: vi.fn(),

@@ -2,6 +2,15 @@ import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DocumentsTab from '@/features/doula-dashboard/components/DocumentsTab';
 
+vi.mock('@/features/medicaid-credentialing/api', () => ({
+  fetchDoulaCredentialing: vi.fn().mockResolvedValue({
+    medicaid_ready: false,
+    reasons: [],
+    gender_options: [],
+    medicaid_gender: null,
+  }),
+}));
+
 vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));

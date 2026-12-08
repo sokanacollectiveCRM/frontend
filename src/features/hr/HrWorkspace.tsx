@@ -5,6 +5,7 @@ import { AccessDenied } from '@/common/components/routes/AccessDenied';
 import {
   DOCUMENT_TYPE_LABELS,
   type BackgroundCheck,
+  type BackgroundCheckOutcome,
   type Certification,
 } from '@/api/doulas/doulaService';
 import CertificationsList from '@/features/doula-dashboard/components/CertificationsList';
@@ -60,7 +61,7 @@ function DoulaHrProfile({ id }: { id: string }) {
   }, [id]);
   async function changeBackground(
     doulaId: string,
-    status: BackgroundCheck['status']
+    status: BackgroundCheckOutcome
   ) {
     const { backgroundCheck } = await hrRequest<{
       backgroundCheck: BackgroundCheck;

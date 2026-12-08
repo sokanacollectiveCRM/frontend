@@ -621,14 +621,20 @@ export function partitionDoulaDocuments(data: {
   };
 }
 
+export type BackgroundCheckOutcome = 'not_cleared' | 'cleared' | 'rejected';
+
 export interface BackgroundCheck {
-  status: 'not_cleared' | 'cleared' | 'rejected';
+  status:
+    | BackgroundCheckOutcome
+    | 'form_needed'
+    | 'form_received'
+    | 'sent_to_state';
   setAt: string | null;
   setBy: string | null;
 }
 export async function setDoulaBackgroundCheck(
   doulaId: string,
-  status: BackgroundCheck['status']
+  status: BackgroundCheckOutcome
 ): Promise<void> {
   const response = await fetchWithAuth(
     buildUrl(
