@@ -109,7 +109,11 @@ beforeEach(() => {
     return profile;
   });
   vi.mocked(api.submitDoulaProfile).mockImplementation(async () => {
-    profile = { ...profile, profile_submitted_at: '2026-10-13T12:00:00Z' };
+    profile = {
+      ...profile,
+      profile_review_status: 'submitted',
+      profile_submitted_at: '2026-10-13T12:00:00Z',
+    };
     return { profile_submitted_at: profile.profile_submitted_at };
   });
 });
@@ -191,7 +195,7 @@ describe('doula profile layout', () => {
     expect(await screen.findByText(/^Saved /)).toBeVisible();
   });
 
-  it('submits on request after the final required field autosaves', async () => {
+  it('automatically submits after the final required field autosaves', async () => {
     let resolveSubmission!: (value: { profile_submitted_at: string }) => void;
     vi.mocked(api.submitDoulaProfile).mockImplementationOnce(
       () =>
@@ -231,10 +235,6 @@ describe('doula profile layout', () => {
         ),
       { timeout: 2000 }
     );
-    expect(api.submitDoulaProfile).not.toHaveBeenCalled();
-    const submit = screen.getByRole('button', { name: 'Submit for Review' });
-    await waitFor(() => expect(submit).toBeEnabled());
-    fireEvent.click(submit);
     await waitFor(() =>
       expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1)
     );
@@ -290,8 +290,9 @@ describe('doula profile layout', () => {
       target: { value: 'The final fictional required profile detail' },
     });
 
-    await waitFor(() => expect(api.updateDoulaProfile).toHaveBeenCalled());
-    expect(api.submitDoulaProfile).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1)
+    );
     await waitFor(() =>
       expect(progress).toHaveAttribute('aria-valuenow', '85')
     );
@@ -656,23 +657,82 @@ describe('doula profile layout', () => {
       )
     );
   });
-  it('keeps a complete profile in draft until Submit for Review is clicked', async () => {
+  it('automatically submits a previously saved complete draft only once', async () => {
     profile = {
       ...initial,
       account_status: 'pending',
       profile_review_status: 'draft',
     };
     render(<ProfileTab />);
-    const submit = await screen.findByRole('button', {
-      name: 'Submit for Review',
+    await waitFor(() =>
+      expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1)
+    );
+    expect(
+      await screen.findByText('Profile Status: Pending Review')
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent(window, new Event('doula-documents-changed'));
     });
-    await waitFor(() => expect(submit).toBeEnabled());
+    expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers a retry if automatic submission fails', async () => {
+    profile = { ...initial, profile_review_status: 'draft' };
+    vi.mocked(api.submitDoulaProfile).mockRejectedValueOnce(
+      new Error('Retry needed')
+    );
+    render(<ProfileTab />);
+
+    const retry = await screen.findByRole('button', {
+      name: 'Retry submission',
+    });
+    expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1);
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(api.submitDoulaProfile).toHaveBeenCalledTimes(2)
+    );
+    expect(
+      await screen.findByText('Profile Status: Pending Review')
+    ).toBeInTheDocument();
+  });
+
+  it('waits for the doula to confirm requested changes before resubmitting', async () => {
+    profile = {
+      ...initial,
+      profile_review_status: 'changes_requested',
+      profile_submitted_at: '2026-10-13T12:00:00Z',
+      profile_review_reason: 'Update the fictional profile photo.',
+    };
+    render(<ProfileTab />);
+    const resubmit = await screen.findByRole('button', {
+      name: 'Resubmit for Review',
+    });
+    await waitFor(() => expect(resubmit).toBeEnabled());
     expect(api.submitDoulaProfile).not.toHaveBeenCalled();
-    fireEvent.click(submit);
+    fireEvent.click(resubmit);
     await waitFor(() =>
       expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1)
     );
   });
+
+  it('automatically submits when the last required upload is confirmed', async () => {
+    profile = { ...initial, profile_review_status: 'draft' };
+    vi.mocked(api.getDoulaDocuments).mockResolvedValueOnce({ documents: [] });
+    render(<ProfileTab />);
+    await screen.findByRole('button', { name: 'Edit profile' });
+    expect(api.submitDoulaProfile).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent(window, new Event('doula-documents-changed'));
+    });
+    await waitFor(() =>
+      expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1)
+    );
+    expect(
+      await screen.findByText('Profile Status: Pending Review')
+    ).toBeInTheDocument();
+  });
+
   it('does not auto-submit before required documents are ready', async () => {
     profile = {
       ...initial,
@@ -714,11 +774,8 @@ it('refreshes document readiness without navigating away or losing edits', async
   await waitFor(() =>
     expect(screen.getByText('Ready for admin review')).toBeInTheDocument()
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
-  const submit = screen.getByRole('button', { name: 'Submit for Review' });
-  await waitFor(() => expect(submit).toBeEnabled());
   expect(api.submitDoulaProfile).not.toHaveBeenCalled();
-  fireEvent.click(submit);
+  fireEvent.click(screen.getByRole('button', { name: 'Save Progress' }));
   await waitFor(() => expect(api.submitDoulaProfile).toHaveBeenCalledTimes(1));
 });
 

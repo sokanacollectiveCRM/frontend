@@ -172,6 +172,7 @@ export default function ProfileTab({
   const editingInitialized = useRef(false);
   const [stepDirection, setStepDirection] = useState(1);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [reviewSubmissionFailed, setReviewSubmissionFailed] = useState(false);
   const savingRef = useRef(false);
   const autosaveInFlight = useRef(false);
   const hasLoadedForm = useRef(false);
@@ -188,12 +189,15 @@ export default function ProfileTab({
       try {
         const data = await getDoulaDocuments();
         if (mounted && request === generation) {
-          const uploadsComplete = REQUIRED_DOULA_DOCUMENT_TYPES.every((type) =>
-            data.documents.some(
-              (doc) =>
-                doc.documentType === type &&
-                ['uploaded', 'approved'].includes(doc.status)
-            )
+          const uploadsComplete = REQUIRED_DOULA_DOCUMENT_TYPES.every(
+            (type) => {
+              const current = data.documents.find(
+                (doc) => doc.documentType === type
+              );
+              return (
+                current && ['uploaded', 'approved'].includes(current.status)
+              );
+            }
           );
           setHasRequiredUploads(uploadsComplete);
           setHasRequiredDocuments(
@@ -351,31 +355,33 @@ export default function ProfileTab({
     return () => window.clearTimeout(timer);
   }, [formData, isEditing, isSaving, saveProfileNow]);
 
-  const submitForReview = () => {
+  const reviewStatus =
+    profile?.profile_review_status ??
+    (profile?.profile_submitted_at ? 'submitted' : 'draft');
+  const canSubmitForReview =
+    Boolean(profile) &&
+    !isLoading &&
+    !isSaving &&
+    autosaveState === 'saved' &&
+    !hasUnsavedChanges &&
+    !checkingDocuments &&
+    hasRequiredUploads &&
+    getMissingRequiredFields(formData).length === 0 &&
+    (reviewStatus === 'changes_requested' ||
+      (reviewStatus === 'draft' && !profile?.profile_submitted_at));
+
+  const submitForReview = useCallback(() => {
     if (
       !profile ||
-      isLoading ||
-      isSaving ||
-      autosaveState !== 'saved' ||
-      hasUnsavedChanges ||
-      checkingDocuments ||
-      !hasRequiredUploads ||
-      getMissingRequiredFields(formData).length > 0
-    ) {
-      return;
-    }
-
-    const reviewStatus =
-      profile.profile_review_status ??
-      (profile.profile_submitted_at ? 'submitted' : 'draft');
-    if (
-      !['draft', 'changes_requested'].includes(reviewStatus) ||
-      (profile.profile_submitted_at && reviewStatus !== 'changes_requested')
+      !canSubmitForReview ||
+      savingRef.current ||
+      autosaveInFlight.current
     ) {
       return;
     }
 
     savingRef.current = true;
+    setReviewSubmissionFailed(false);
     setIsSubmittingReview(true);
     setIsSaving(true);
     void submitDoulaProfile()
@@ -392,6 +398,7 @@ export default function ProfileTab({
         );
       })
       .catch((error: unknown) => {
+        setReviewSubmissionFailed(true);
         logFailure('doula-dashboard', 'profiletab_submit_failed');
         toast.error(
           error instanceof Error
@@ -404,7 +411,22 @@ export default function ProfileTab({
         setIsSubmittingReview(false);
         setIsSaving(false);
       });
-  };
+  }, [canSubmitForReview, profile]);
+
+  useEffect(() => {
+    if (
+      reviewStatus === 'draft' &&
+      canSubmitForReview &&
+      !reviewSubmissionFailed
+    ) {
+      submitForReview();
+    }
+  }, [
+    canSubmitForReview,
+    reviewStatus,
+    reviewSubmissionFailed,
+    submitForReview,
+  ]);
 
   const handleInputChange = (
     e: React.ChangeEvent<
@@ -1490,7 +1512,7 @@ export default function ProfileTab({
                       <p>
                         Correct the items above, replace or remove any rejected
                         documents in the Documents step, and save your profile.
-                        Click Submit for Review once all required information
+                        Click Resubmit for Review once all required information
                         and documents are complete. Your dashboard tools remain
                         available.
                       </p>
@@ -1513,8 +1535,8 @@ export default function ProfileTab({
                       </li>
                       <li>
                         Your profile is sent to the Sokana team automatically
-                        when required profile information and documents are
-                        complete. Save profile changes to trigger detection.
+                        once your required profile information and uploads are
+                        saved.
                       </li>
                       <li>
                         Your account is active. You can log hours, record birth
@@ -1581,21 +1603,16 @@ export default function ProfileTab({
           )}
         </div>
         <div className='flex gap-2'>
-          {['draft', 'changes_requested'].includes(
-            profile.profile_review_status || 'draft'
-          ) && (
+          {(reviewStatus === 'changes_requested' ||
+            (reviewStatus === 'draft' && reviewSubmissionFailed)) && (
             <Button
               type='button'
               onClick={submitForReview}
-              disabled={
-                isSaving ||
-                checkingDocuments ||
-                !hasRequiredUploads ||
-                getMissingRequiredFields(formData).length > 0 ||
-                hasUnsavedChanges
-              }
+              disabled={!canSubmitForReview}
             >
-              Submit for Review
+              {reviewStatus === 'changes_requested'
+                ? 'Resubmit for Review'
+                : 'Retry submission'}
             </Button>
           )}
           {isEditing ? (
