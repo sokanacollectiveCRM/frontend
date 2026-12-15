@@ -158,6 +158,9 @@ export default function Teams() {
   const [memberToDelete, setMemberToDelete] = useState<string | null>(null);
   const [invitePopoverOpen, setInvitePopoverOpen] = useState(false);
   const [isInviting, setIsInviting] = useState(false);
+  const [resendingInvitationId, setResendingInvitationId] = useState<
+    string | null
+  >(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [backgroundCheck, setBackgroundCheck] = useState<BackgroundCheck>();
@@ -680,6 +683,32 @@ export default function Teams() {
     }
   };
 
+  const handleResendInvitation = async (member: TeamMember) => {
+    if (resendingInvitationId) return;
+
+    setResendingInvitationId(member.id);
+    try {
+      const response = await fetchWithAuth(
+        buildUrl(
+          `/clients/team/${encodeURIComponent(member.id)}/resend-invite`
+        ),
+        { method: 'POST' }
+      );
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.error || 'Failed to resend invitation.');
+      }
+      toast.success(`A new invitation was sent to ${member.email}.`);
+    } catch (error) {
+      logFailure('teams', 'error_resending_team_invitation');
+      toast.error(
+        error instanceof Error ? error.message : 'Failed to resend invitation.'
+      );
+    } finally {
+      setResendingInvitationId(null);
+    }
+  };
+
   const handleInviteSubmit = async (e: React.FormEvent) => {
     //Function to handle click of invite team member button on teams page
     e.preventDefault();
@@ -1048,6 +1077,20 @@ export default function Teams() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align='end' className='w-64'>
+                          {user?.role === 'admin' &&
+                            member.role === 'doula' &&
+                            member.invitation_status === 'pending' && (
+                              <DropdownMenuItem
+                                disabled={resendingInvitationId !== null}
+                                onSelect={() =>
+                                  void handleResendInvitation(member)
+                                }
+                              >
+                                {resendingInvitationId === member.id
+                                  ? 'Sending?'
+                                  : 'Resend invite'}
+                              </DropdownMenuItem>
+                            )}
                           {user?.role === 'admin' &&
                             member.role === 'doula' &&
                             member.invitation_status !== 'pending' &&
