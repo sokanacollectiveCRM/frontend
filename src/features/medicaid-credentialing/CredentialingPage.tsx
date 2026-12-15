@@ -30,10 +30,9 @@ const documentNames: Record<string, string> = {
   liability_insurance_certificate: 'Liability insurance',
 };
 const gateLabels: Record<
-  keyof CredentialingSettings['medicaid_matching'],
+  Exclude<keyof CredentialingSettings['medicaid_matching'], 'require_npi'>,
   string
 > = {
-  require_npi: 'Require NPI (ONB-02, pending decision)',
   require_siu_and_impact: 'Require SIU and IMPACT',
   require_liability_insurance:
     'Require current liability insurance (ONB-03, pending decision)',
@@ -85,6 +84,9 @@ function SettingForm({
         Credentialing settings
       </summary>
       <form onSubmit={submit} className='mt-4 grid max-w-2xl gap-3'>
+        <p className='text-sm text-muted-foreground'>
+          Medicaid matching requires a valid National Provider Identifier (NPI).
+        </p>
         {(Object.keys(gateLabels) as Array<keyof typeof gateLabels>).map(
           (key) => (
             <label key={key} className='flex items-center gap-2'>
