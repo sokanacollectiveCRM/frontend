@@ -124,14 +124,19 @@ it('loads and toggles Gusto onboarding completion through the HR API', async () 
     name: 'Gusto onboarding complete',
   });
   expect(status).not.toBeChecked();
+  expect(screen.getByText('W-9')).toBeInTheDocument();
+  expect(screen.getByText('Direct deposit')).toBeInTheDocument();
+  expect(screen.getAllByText('Missing')).toHaveLength(2);
   fireEvent.click(status);
   await waitFor(() => expect(status).toBeChecked());
+  expect(screen.getAllByText('Received')).toHaveLength(2);
   expect(request).toHaveBeenCalledWith(
     '/doulas/fictional-doula/gusto-onboarding',
     { complete: true }
   );
   fireEvent.click(status);
   await waitFor(() => expect(status).not.toBeChecked());
+  expect(screen.getAllByText('Missing')).toHaveLength(2);
   expect(request).toHaveBeenCalledWith(
     '/doulas/fictional-doula/gusto-onboarding',
     { complete: false }

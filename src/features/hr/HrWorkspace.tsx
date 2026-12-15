@@ -90,6 +90,10 @@ function DoulaHrProfile({ id }: { id: string }) {
       setSavingGusto(false);
     }
   }
+  const gustoDocumentStatus = profile?.gusto_onboarding_complete
+    ? 'Received'
+    : 'Missing';
+
   return (
     <section
       className='space-y-4 rounded-lg border p-5'
@@ -117,15 +121,34 @@ function DoulaHrProfile({ id }: { id: string }) {
           </p>
           <p>Account status: {profile.account_status}</p>
           {typeof profile.gusto_onboarding_complete === 'boolean' && (
-            <label className='flex items-center gap-2'>
-              <input
-                type='checkbox'
-                checked={profile.gusto_onboarding_complete}
-                disabled={savingGusto}
-                onChange={(event) => void changeGusto(event.target.checked)}
-              />
-              Gusto onboarding complete
-            </label>
+            <div className='space-y-2'>
+              <label className='flex items-center gap-2'>
+                <input
+                  type='checkbox'
+                  checked={profile.gusto_onboarding_complete}
+                  disabled={savingGusto}
+                  aria-describedby='gusto-document-instructions'
+                  onChange={(event) => void changeGusto(event.target.checked)}
+                />
+                Gusto onboarding complete
+              </label>
+              <p
+                id='gusto-document-instructions'
+                className='text-sm text-gray-600'
+              >
+                Check this once both items are in Gusto.
+              </p>
+              <dl
+                className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'
+                aria-label='Gusto document status'
+                aria-live='polite'
+              >
+                <dt>W-9</dt>
+                <dd>{gustoDocumentStatus}</dd>
+                <dt>Direct deposit</dt>
+                <dd>{gustoDocumentStatus}</dd>
+              </dl>
+            </div>
           )}
           {profile.bio && <p>{profile.bio}</p>}
           <h3 className='font-semibold'>Certifications</h3>
