@@ -1,6 +1,7 @@
 import { fetchMatchingCredentials } from '@/features/medicaid-credentialing/api';
 import {
   ASSIGNMENT_ROLE_OPTIONS,
+  CLIENT_ASSIGNMENT_SERVICE_OPTIONS,
   assignDoula,
   AssignedDoula,
   DoulaAssignmentRole,
@@ -60,6 +61,7 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
   const [selectedDoulaId, setSelectedDoulaId] = useState<string>('');
   const [selectedRole, setSelectedRole] =
     useState<DoulaAssignmentRole>('primary');
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState({
     list: false,
@@ -109,7 +111,12 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
   };
 
   const handleAssign = async () => {
-    if (!selectedDoulaId || ineligible[selectedDoulaId]?.length) return;
+    if (
+      !selectedDoulaId ||
+      !selectedServices.length ||
+      ineligible[selectedDoulaId]?.length
+    )
+      return;
 
     // Check if doula is already assigned
     const isAlreadyAssigned = assignedDoulas.some(
@@ -132,10 +139,14 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
     setError(null);
 
     try {
-      await assignDoula(clientId, selectedDoulaId, { role: selectedRole });
+      await assignDoula(clientId, selectedDoulaId, {
+        role: selectedRole,
+        services: selectedServices,
+      });
       toast.success('Doula assigned successfully');
       setSelectedDoulaId('');
       setSelectedRole('primary');
+      setSelectedServices([]);
       setOpen(false); // Close popover after assignment
 
       // Refetch assigned doulas
@@ -228,6 +239,7 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
                   <Button
                     variant='outline'
                     role='combobox'
+                    aria-label='Select doula'
                     aria-expanded={open}
                     disabled={loading.list || availableDoulas.length === 0}
                     className='w-full justify-between'
@@ -280,6 +292,7 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
                               setSelectedDoulaId(
                                 doula.id === selectedDoulaId ? '' : doula.id
                               );
+                              setOpen(false);
                             }}
                           >
                             <Check
@@ -371,30 +384,60 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
                 </SelectContent>
               </Select>
             </div>
-            <Button
-              onClick={handleAssign}
-              disabled={
-                !selectedDoulaId ||
-                loading.assign ||
-                loading.list ||
-                availableDoulas.length === 0 ||
-                assignmentDisabledByRole
-              }
-              size='default'
-            >
-              {loading.assign ? (
-                <>
-                  <Loader2 className='h-4 w-4 mr-2 animate-spin' />
-                  Assigning...
-                </>
-              ) : (
-                <>
-                  <UserPlus className='h-4 w-4 mr-2' />
-                  Assign
-                </>
-              )}
-            </Button>
           </div>
+
+          <fieldset disabled={loading.assign} className='space-y-2'>
+            <legend className='text-sm font-medium'>
+              Assignment services (select at least one)
+            </legend>
+            <div className='grid gap-2 sm:grid-cols-2'>
+              {CLIENT_ASSIGNMENT_SERVICE_OPTIONS.map((service) => (
+                <label
+                  key={service}
+                  className='flex items-center gap-2 text-sm'
+                >
+                  <input
+                    type='checkbox'
+                    checked={selectedServices.includes(service)}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setSelectedServices((services) =>
+                        checked
+                          ? [...services, service]
+                          : services.filter((value) => value !== service)
+                      );
+                    }}
+                  />
+                  {service}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <Button
+            onClick={handleAssign}
+            disabled={
+              !selectedDoulaId ||
+              !selectedServices.length ||
+              Boolean(ineligible[selectedDoulaId]?.length) ||
+              loading.assign ||
+              loading.list ||
+              availableDoulas.length === 0 ||
+              assignmentDisabledByRole
+            }
+            size='default'
+          >
+            {loading.assign ? (
+              <>
+                <Loader2 className='h-4 w-4 mr-2 animate-spin' />
+                Assigning...
+              </>
+            ) : (
+              <>
+                <UserPlus className='h-4 w-4 mr-2' />
+                Assign
+              </>
+            )}
+          </Button>
 
           {/* Clear selection button */}
           {selectedDoulaId && !loading.assign && (
@@ -511,6 +554,11 @@ export function DoulaAssignment({ clientId, canAssign }: DoulaAssignmentProps) {
                     <div className='text-xs text-muted-foreground truncate'>
                       {doula.email}
                     </div>
+                    {Boolean(assignment.services?.length) && (
+                      <p className='text-xs text-muted-foreground'>
+                        {assignment.services?.join(', ')}
+                      </p>
+                    )}
                     {(() => {
                       const scheduling = getDoulaSchedulingInfo(assignment);
                       return (

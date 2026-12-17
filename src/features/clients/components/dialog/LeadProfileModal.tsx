@@ -3469,6 +3469,7 @@ export function LeadProfileModal({
                 'doula-assignment',
                 'Doula Assignment',
                 <DoulaAssignment
+                  key={String(client.id)}
                   clientId={String(client.id)}
                   canAssign={user?.role === 'admin'}
                 />,

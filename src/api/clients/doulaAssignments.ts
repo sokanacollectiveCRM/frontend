@@ -31,6 +31,17 @@ export interface AssignedDoula {
 
 export type DoulaAssignmentRole = 'primary' | 'backup';
 
+export const CLIENT_ASSIGNMENT_SERVICE_OPTIONS = [
+  'Labor Support',
+  'Postpartum Support',
+  'Perinatal Education',
+  'First Night Care',
+  'Lactation Support',
+  'Photography',
+  'Other',
+  'Extended Postpartum Support',
+] as const;
+
 export const ASSIGNMENT_ROLE_OPTIONS: Array<{
   value: DoulaAssignmentRole;
   label: string;
