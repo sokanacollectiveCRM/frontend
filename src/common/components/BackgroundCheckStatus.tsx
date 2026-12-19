@@ -63,7 +63,7 @@ export function BackgroundCheckStatus({
       <p className='font-medium'>
         Background check{' '}
         {BACKGROUND_CHECK_REQUIRED ? (
-          <Badge className='bg-red-50 text-red-600'>Required</Badge>
+          <Badge className='bg-red-50 text-red-600'>Clearance required</Badge>
         ) : (
           <Badge variant='outline'>Optional</Badge>
         )}
@@ -74,7 +74,9 @@ export function BackgroundCheckStatus({
           Set {new Date(value.setAt).toLocaleString()} by {value.setBy}
         </p>
       )}
-      <p className='text-sm text-gray-600'>HR/payroll manages this status.</p>
+      <p className='text-sm text-gray-600'>
+        HR/payroll records the result here. No file upload is required.
+      </p>
       {canManage && doulaId && (
         <div className='mt-2 flex flex-wrap gap-2' aria-busy={busy}>
           <Button
