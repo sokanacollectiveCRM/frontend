@@ -27,6 +27,7 @@ it('shows owner read-only status and audit metadata without an upload or edit ac
   expect(screen.getByText(/fictional-hr-admin/)).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
   expect(screen.queryByLabelText(/upload/i)).not.toBeInTheDocument();
+  expect(screen.getByText(/no file upload is required/i)).toBeInTheDocument();
 });
 it('does not render absent status for other admins', () => {
   render(<BackgroundCheckStatus />);
